@@ -1,17 +1,18 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { View, StyleSheet, FlatList, Alert, ScrollView, Image, TouchableOpacity, Modal, SafeAreaView } from 'react-native';
-import { Text, TextInput, Button, Divider, FAB, Portal, Dialog, IconButton, List, SegmentedButtons, Card, useTheme } from 'react-native-paper';
+import { Text, TextInput, Button, Divider, FAB, Portal, Dialog, IconButton, List, SegmentedButtons, Card } from 'react-native-paper';
 import { useIsFocused } from '@react-navigation/native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 import { dbService } from '../services/dbService';
 import { syncService } from '../services/syncService';
 import { safeJsonParse } from '../utils/safeJson';
 
 export default function InventoryScreen() {
   const { user } = useContext(AuthContext);
-  const theme = useTheme();
+  const { colors, isDarkMode, fs } = useContext(ThemeContext);
   const isFocused = useIsFocused();
 
   const [products, setProducts] = useState([]);
@@ -70,12 +71,12 @@ export default function InventoryScreen() {
 
   const pickImage = async () => {
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
+      const { status: permStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (permStatus !== 'granted') {
         Alert.alert('Permission Denied', 'Please grant photo gallery access to pick images.');
         return;
       }
-      
+
       let result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
@@ -245,8 +246,8 @@ export default function InventoryScreen() {
       'Are you sure you want to delete this product from inventory?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Delete', 
+        {
+          text: 'Delete',
           style: 'destructive',
           onPress: async () => {
             try {
@@ -263,63 +264,81 @@ export default function InventoryScreen() {
     );
   };
 
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+  const filteredProducts = products.filter(p =>
+    p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (p.sku && p.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
     (p.category && p.category.toLowerCase().includes(searchQuery.toLowerCase())) ||
     (p.brand && p.brand.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
+  const formCardStyle = [
+    styles.formSectionCard,
+    {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderWidth: isDarkMode ? 1 : 0,
+    },
+  ];
+
+  const inputStyle = [styles.dialogInput, { backgroundColor: colors.inputBackground }];
+
   return (
     <Portal.Host>
-      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.colors.onBackground }]}>Inventory Management</Text>
+          <Text style={[styles.title, { color: colors.text, fontSize: fs(24) }]}>Inventory Management</Text>
         </View>
 
         <TextInput
           placeholder="Search by name, brand, SKU..."
-          placeholderTextColor={theme.colors.onSurface + '66'}
-          textColor={theme.colors.onSurface}
+          placeholderTextColor={colors.placeholder}
+          textColor={colors.text}
           value={searchQuery}
           onChangeText={setSearchQuery}
           mode="outlined"
-          style={[styles.searchBar, { backgroundColor: theme.colors.surface }]}
-          activeOutlineColor={theme.colors.primary}
-          outlineColor={theme.colors.outlineVariant}
+          style={[styles.searchBar, { backgroundColor: colors.inputBackground }]}
+          activeOutlineColor={colors.primary}
+          outlineColor={colors.border}
           dense
-          left={<TextInput.Icon icon="magnify" color={theme.colors.onSurface + '88'} />}
+          left={<TextInput.Icon icon="magnify" color={colors.secondaryText} />}
         />
 
         {filteredProducts.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={[styles.emptyText, { color: theme.colors.onBackground + '80' }]}>No inventory products found.</Text>
+            <Text style={[styles.emptyText, { color: colors.placeholder, fontSize: fs(15) }]}>No inventory products found.</Text>
           </View>
         ) : (
           <FlatList
             data={filteredProducts}
             keyExtractor={(item) => item.id}
-            ItemSeparatorComponent={() => <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />}
+            contentContainerStyle={{ paddingBottom: 88, gap: 8 }}
             renderItem={({ item }) => (
               <List.Item
                 title={item.name}
-                titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                 description={`SKU: ${item.sku || 'N/A'} | Price: ₹${Number(item.price).toFixed(2)} | Stock: ${item.stock} ${item.unit || 'Pcs'}`}
-                descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                 left={() => (
                   item.image ? (
                     <Image source={{ uri: item.image }} style={styles.listProductImage} />
                   ) : (
-                    <List.Icon icon="package-variant-closed" color={theme.colors.primary} style={styles.listIcon} />
+                    <List.Icon icon="package-variant-closed" color={colors.primary} style={styles.listIcon} />
                   )
                 )}
                 right={() => (
                   <View style={styles.actionIcons}>
-                    <IconButton icon="pencil" size={20} onPress={() => openEditForm(item)} iconColor={theme.colors.primary} />
-                    <IconButton icon="delete" size={20} onPress={() => handleDeleteProduct(item.id)} iconColor="#d32f2f" />
+                    <IconButton icon="pencil" size={20} onPress={() => openEditForm(item)} iconColor={colors.primary} />
+                    <IconButton icon="delete" size={20} onPress={() => handleDeleteProduct(item.id)} iconColor={colors.error} />
                   </View>
                 )}
-                style={styles.listItem}
+                style={[
+                  styles.listItem,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderWidth: isDarkMode ? 1 : 0,
+                  },
+                ]}
               />
             )}
           />
@@ -327,15 +346,19 @@ export default function InventoryScreen() {
 
         <FAB
           icon="plus"
-          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+          style={[styles.fab, { backgroundColor: colors.primary }]}
           onPress={openAddForm}
-          color="#fff"
+          color={colors.onPrimary}
         />
 
         <Portal>
           {/* Barcode Scanner Modal */}
-          <Dialog visible={scannerVisible} onDismiss={() => setScannerVisible(false)} style={styles.scannerDialog}>
-            <Dialog.Title style={{ color: '#0f172a', fontWeight: 'bold' }}>Scan Barcode</Dialog.Title>
+          <Dialog
+            visible={scannerVisible}
+            onDismiss={() => setScannerVisible(false)}
+            style={[styles.scannerDialog, { backgroundColor: colors.surface }]}
+          >
+            <Dialog.Title style={{ color: colors.text, fontWeight: 'bold' }}>Scan Barcode</Dialog.Title>
             <Dialog.Content style={styles.scannerContent}>
               <CameraView
                 style={styles.camera}
@@ -346,7 +369,7 @@ export default function InventoryScreen() {
               />
             </Dialog.Content>
             <Dialog.Actions>
-              <Button onPress={() => setScannerVisible(false)}>Cancel</Button>
+              <Button textColor={colors.primary} onPress={() => setScannerVisible(false)}>Cancel</Button>
             </Dialog.Actions>
           </Dialog>
         </Portal>
@@ -358,23 +381,31 @@ export default function InventoryScreen() {
           visible={productFormVisible}
           onRequestClose={() => setProductFormVisible(false)}
         >
-          <SafeAreaView style={styles.modalSafeArea}>
+          <SafeAreaView style={[styles.modalSafeArea, { backgroundColor: colors.background }]}>
             {/* Modal Header */}
-            <View style={styles.modalHeader}>
+            <View
+              style={[
+                styles.modalHeader,
+                {
+                  backgroundColor: isDarkMode ? colors.header : colors.surface,
+                  borderBottomColor: colors.border,
+                },
+              ]}
+            >
               <IconButton
                 icon="close"
                 size={24}
-                iconColor="#4f566b"
+                iconColor={colors.text}
                 onPress={() => setProductFormVisible(false)}
               />
-              <Text style={styles.modalTitle}>
+              <Text style={[styles.modalTitle, { color: colors.text, fontSize: fs(18) }]}>
                 {editingProduct ? 'Edit Product' : 'Add Product'}
               </Text>
               <Button
                 mode="contained"
                 onPress={handleSaveProduct}
-                buttonColor="#5a4bda"
-                textColor="#fff"
+                buttonColor={colors.primary}
+                textColor={colors.onPrimary}
                 style={styles.headerSaveBtn}
               >
                 Save
@@ -383,24 +414,37 @@ export default function InventoryScreen() {
 
             {/* Modal Form Content */}
             <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalScrollView}>
-              
+
               {/* CARD 1: BASIC INFORMATION */}
-              <Card style={styles.formSectionCard}>
-                <Card.Title title="Basic Information" titleStyle={styles.cardHeaderTitle} left={(props) => <List.Icon {...props} icon="package-variant" color="#5a4bda" />} />
+              <Card style={formCardStyle}>
+                <Card.Title
+                  title="Basic Information"
+                  titleStyle={[styles.cardHeaderTitle, { color: colors.text, fontSize: fs(16) }]}
+                  left={(props) => <List.Icon {...props} icon="package-variant" color={colors.primary} />}
+                />
                 <Card.Content>
-                  
+
                   {/* Image Selector row */}
                   <View style={styles.imageSelectorRow}>
-                    <TouchableOpacity onPress={pickImage} style={styles.imageBox}>
+                    <TouchableOpacity
+                      onPress={pickImage}
+                      style={[
+                        styles.imageBox,
+                        {
+                          backgroundColor: colors.inputBackground,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
                       {image ? (
                         <Image source={{ uri: image }} style={styles.formImage} />
                       ) : (
-                        <List.Icon icon="camera-plus-outline" color="#777" size={32} />
+                        <List.Icon icon="camera-plus-outline" color={colors.secondaryText} size={32} />
                       )}
                     </TouchableOpacity>
                     <View style={styles.imageSelectInfo}>
-                      <Text style={styles.imageSelectTitle}>Product Image</Text>
-                      <Button mode="text" compact onPress={pickImage} textColor="#5a4bda">
+                      <Text style={[styles.imageSelectTitle, { color: colors.text, fontSize: fs(14) }]}>Product Image</Text>
+                      <Button mode="text" compact onPress={pickImage} textColor={colors.primary}>
                         {image ? 'Change Photo' : 'Upload Photo'}
                       </Button>
                     </View>
@@ -411,33 +455,42 @@ export default function InventoryScreen() {
                     value={name}
                     onChangeText={setName}
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
-                  
+
                   <TextInput
                     label="Product Code (SKU)"
                     value={sku}
                     onChangeText={setSku}
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
-                  
+
                   <View style={styles.barcodeRow}>
                     <TextInput
                       label="Barcode"
                       value={barcode}
                       onChangeText={setBarcode}
                       mode="outlined"
-                      style={[styles.dialogInput, { flex: 1, marginBottom: 0 }]}
-                      activeOutlineColor="#5a4bda"
+                      textColor={colors.text}
+                      placeholderTextColor={colors.placeholder}
+                      style={[styles.dialogInput, { flex: 1, marginBottom: 0, backgroundColor: colors.inputBackground }]}
+                      activeOutlineColor={colors.primary}
+                      outlineColor={colors.border}
                     />
                     <IconButton
                       icon="barcode-scan"
                       mode="contained"
-                      containerColor="#f5f5fa"
-                      iconColor="#5a4bda"
+                      containerColor={colors.selectedBackground}
+                      iconColor={colors.primary}
                       size={24}
                       onPress={openBarcodeScanner}
                       style={styles.scanBtn}
@@ -448,30 +501,40 @@ export default function InventoryScreen() {
               </Card>
 
               {/* CARD 2: PRICING & TAXATION */}
-              <Card style={styles.formSectionCard}>
-                <Card.Title title="Pricing & Taxation" titleStyle={styles.cardHeaderTitle} left={(props) => <List.Icon {...props} icon="currency-usd" color="#5a4bda" />} />
+              <Card style={formCardStyle}>
+                <Card.Title
+                  title="Pricing & Taxation"
+                  titleStyle={[styles.cardHeaderTitle, { color: colors.text, fontSize: fs(16) }]}
+                  left={(props) => <List.Icon {...props} icon="currency-usd" color={colors.primary} />}
+                />
                 <Card.Content>
-                  
+
                   <TextInput
                     label="Purchase Price (₹)"
                     value={purchasePrice}
                     onChangeText={setPurchasePrice}
                     keyboardType="numeric"
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
-                  
+
                   <TextInput
                     label="Selling Price (₹) *"
                     value={price}
                     onChangeText={setPrice}
                     keyboardType="numeric"
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
-                  
+
                   <View style={styles.formRow}>
                     <TextInput
                       label="Tax / GST (%)"
@@ -479,8 +542,11 @@ export default function InventoryScreen() {
                       onChangeText={setTax}
                       keyboardType="numeric"
                       mode="outlined"
-                      style={[styles.dialogInput, { flex: 0.48 }]}
-                      activeOutlineColor="#5a4bda"
+                      textColor={colors.text}
+                      placeholderTextColor={colors.placeholder}
+                      style={[styles.dialogInput, { flex: 0.48, backgroundColor: colors.inputBackground }]}
+                      activeOutlineColor={colors.primary}
+                      outlineColor={colors.border}
                     />
                     <TextInput
                       label="Discount (%)"
@@ -488,8 +554,11 @@ export default function InventoryScreen() {
                       onChangeText={setDiscount}
                       keyboardType="numeric"
                       mode="outlined"
-                      style={[styles.dialogInput, { flex: 0.48 }]}
-                      activeOutlineColor="#5a4bda"
+                      textColor={colors.text}
+                      placeholderTextColor={colors.placeholder}
+                      style={[styles.dialogInput, { flex: 0.48, backgroundColor: colors.inputBackground }]}
+                      activeOutlineColor={colors.primary}
+                      outlineColor={colors.border}
                     />
                   </View>
 
@@ -498,18 +567,25 @@ export default function InventoryScreen() {
                     value={unit}
                     onChangeText={setUnit}
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
 
                 </Card.Content>
               </Card>
 
               {/* CARD 3: STOCK & INVENTORY */}
-              <Card style={styles.formSectionCard}>
-                <Card.Title title="Stock & Inventory" titleStyle={styles.cardHeaderTitle} left={(props) => <List.Icon {...props} icon="storefront-outline" color="#5a4bda" />} />
+              <Card style={formCardStyle}>
+                <Card.Title
+                  title="Stock & Inventory"
+                  titleStyle={[styles.cardHeaderTitle, { color: colors.text, fontSize: fs(16) }]}
+                  left={(props) => <List.Icon {...props} icon="storefront-outline" color={colors.primary} />}
+                />
                 <Card.Content>
-                  
+
                   <View style={styles.formRow}>
                     <TextInput
                       label="Stock Quantity *"
@@ -517,8 +593,11 @@ export default function InventoryScreen() {
                       onChangeText={setStock}
                       keyboardType="numeric"
                       mode="outlined"
-                      style={[styles.dialogInput, { flex: 0.48 }]}
-                      activeOutlineColor="#5a4bda"
+                      textColor={colors.text}
+                      placeholderTextColor={colors.placeholder}
+                      style={[styles.dialogInput, { flex: 0.48, backgroundColor: colors.inputBackground }]}
+                      activeOutlineColor={colors.primary}
+                      outlineColor={colors.border}
                     />
                     <TextInput
                       label="Min Stock Alert"
@@ -526,18 +605,39 @@ export default function InventoryScreen() {
                       onChangeText={setMinimumStock}
                       keyboardType="numeric"
                       mode="outlined"
-                      style={[styles.dialogInput, { flex: 0.48 }]}
-                      activeOutlineColor="#5a4bda"
+                      textColor={colors.text}
+                      placeholderTextColor={colors.placeholder}
+                      style={[styles.dialogInput, { flex: 0.48, backgroundColor: colors.inputBackground }]}
+                      activeOutlineColor={colors.primary}
+                      outlineColor={colors.border}
                     />
                   </View>
 
-                  <Text style={styles.sectionSublabel}>Product Status</Text>
+                  <Text style={[styles.sectionSublabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Product Status</Text>
                   <SegmentedButtons
                     value={status}
                     onValueChange={setStatus}
                     buttons={[
-                      { value: 'Active', label: 'Active', checkedColor: '#fff', style: { backgroundColor: status === 'Active' ? '#5a4bda' : '#fff' } },
-                      { value: 'Inactive', label: 'Inactive', checkedColor: '#fff', style: { backgroundColor: status === 'Inactive' ? '#d32f2f' : '#fff' } },
+                      {
+                        value: 'Active',
+                        label: 'Active',
+                        checkedColor: colors.onPrimary,
+                        uncheckedColor: colors.text,
+                        style: {
+                          backgroundColor: status === 'Active' ? colors.primary : colors.inputBackground,
+                          borderColor: colors.border,
+                        },
+                      },
+                      {
+                        value: 'Inactive',
+                        label: 'Inactive',
+                        checkedColor: isDarkMode ? '#0B0F14' : '#FFFFFF',
+                        uncheckedColor: colors.text,
+                        style: {
+                          backgroundColor: status === 'Inactive' ? colors.error : colors.inputBackground,
+                          borderColor: colors.border,
+                        },
+                      },
                     ]}
                     style={styles.segmentBtns}
                   />
@@ -546,51 +646,71 @@ export default function InventoryScreen() {
               </Card>
 
               {/* CARD 4: CATEGORIZATION & BRANDING */}
-              <Card style={styles.formSectionCard}>
-                <Card.Title title="Categorization & Branding" titleStyle={styles.cardHeaderTitle} left={(props) => <List.Icon {...props} icon="shape-outline" color="#5a4bda" />} />
+              <Card style={formCardStyle}>
+                <Card.Title
+                  title="Categorization & Branding"
+                  titleStyle={[styles.cardHeaderTitle, { color: colors.text, fontSize: fs(16) }]}
+                  left={(props) => <List.Icon {...props} icon="shape-outline" color={colors.primary} />}
+                />
                 <Card.Content>
-                  
+
                   <TextInput
                     label="Product Category"
                     value={category}
                     onChangeText={setCategory}
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
                   <TextInput
                     label="Business Category"
                     value={businessCategory}
                     onChangeText={setBusinessCategory}
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
                   <TextInput
                     label="Brand / Manufacturer"
                     value={brand}
                     onChangeText={setBrand}
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
                   <TextInput
                     label="Supplier Details"
                     value={supplier}
                     onChangeText={setSupplier}
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
 
                 </Card.Content>
               </Card>
 
               {/* CARD 5: DESCRIPTION & CUSTOM DETAILS */}
-              <Card style={styles.formSectionCard}>
-                <Card.Title title="Description & Custom Details" titleStyle={styles.cardHeaderTitle} left={(props) => <List.Icon {...props} icon="plus-box-outline" color="#5a4bda" />} />
+              <Card style={[formCardStyle, { marginBottom: 32 }]}>
+                <Card.Title
+                  title="Description & Custom Details"
+                  titleStyle={[styles.cardHeaderTitle, { color: colors.text, fontSize: fs(16) }]}
+                  left={(props) => <List.Icon {...props} icon="plus-box-outline" color={colors.primary} />}
+                />
                 <Card.Content>
-                  
+
                   <TextInput
                     label="Description"
                     value={description}
@@ -598,35 +718,46 @@ export default function InventoryScreen() {
                     multiline
                     numberOfLines={3}
                     mode="outlined"
-                    style={styles.dialogInput}
-                    activeOutlineColor="#5a4bda"
+                    textColor={colors.text}
+                    placeholderTextColor={colors.placeholder}
+                    style={inputStyle}
+                    activeOutlineColor={colors.primary}
+                    outlineColor={colors.border}
                   />
 
-                  <Divider style={{ marginVertical: 12 }} />
-                  <Text style={styles.sectionSublabel}>Add dynamic attributes (e.g. Size, Color)</Text>
-                  
+                  <Divider style={{ marginVertical: 12, backgroundColor: colors.border }} />
+                  <Text style={[styles.sectionSublabel, { color: colors.secondaryText, fontSize: fs(12) }]}>
+                    Add dynamic attributes (e.g. Size, Color)
+                  </Text>
+
                   <View style={styles.customFieldInputRow}>
                     <TextInput
                       placeholder="Label (e.g. Color)"
+                      placeholderTextColor={colors.placeholder}
+                      textColor={colors.text}
                       value={newKey}
                       onChangeText={setNewKey}
                       mode="outlined"
-                      style={[styles.dialogInput, { flex: 0.45, marginBottom: 0 }]}
-                      activeOutlineColor="#5a4bda"
+                      style={[styles.dialogInput, { flex: 0.45, marginBottom: 0, backgroundColor: colors.inputBackground }]}
+                      activeOutlineColor={colors.primary}
+                      outlineColor={colors.border}
                     />
                     <TextInput
                       placeholder="Value (e.g. Red)"
+                      placeholderTextColor={colors.placeholder}
+                      textColor={colors.text}
                       value={newValue}
                       onChangeText={setNewValue}
                       mode="outlined"
-                      style={[styles.dialogInput, { flex: 0.45, marginBottom: 0 }]}
-                      activeOutlineColor="#5a4bda"
+                      style={[styles.dialogInput, { flex: 0.45, marginBottom: 0, backgroundColor: colors.inputBackground }]}
+                      activeOutlineColor={colors.primary}
+                      outlineColor={colors.border}
                     />
                     <IconButton
                       icon="plus"
                       mode="contained"
-                      containerColor="#5a4bda"
-                      iconColor="#fff"
+                      containerColor={colors.primary}
+                      iconColor={colors.onPrimary}
                       onPress={addCustomDetail}
                       style={styles.addCustomBtn}
                     />
@@ -635,12 +766,21 @@ export default function InventoryScreen() {
                   {otherDetailsList.length > 0 && (
                     <View style={styles.customFieldsList}>
                       {otherDetailsList.map((item, index) => (
-                        <View key={index} style={styles.customFieldTag}>
-                          <Text style={styles.customFieldTagText}>
-                            <Text style={styles.boldText}>{item.key}:</Text> {item.value}
+                        <View
+                          key={index}
+                          style={[
+                            styles.customFieldTag,
+                            {
+                              backgroundColor: colors.selectedBackground,
+                              borderColor: colors.border,
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.customFieldTagText, { color: colors.text, fontSize: fs(12) }]}>
+                            <Text style={[styles.boldText, { color: colors.text }]}>{item.key}:</Text> {item.value}
                           </Text>
                           <TouchableOpacity onPress={() => removeCustomDetail(item.key)}>
-                            <List.Icon icon="close-circle" color="#d32f2f" style={styles.customFieldTagRemove} />
+                            <List.Icon icon="close-circle" color={colors.error} style={styles.customFieldTagRemove} />
                           </TouchableOpacity>
                         </View>
                       ))}
@@ -661,7 +801,6 @@ export default function InventoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
     padding: 16,
     paddingTop: 50,
   },
@@ -671,11 +810,9 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#0f172a',
   },
   searchBar: {
     marginBottom: 16,
-    backgroundColor: '#fff',
   },
   emptyContainer: {
     flex: 1,
@@ -684,15 +821,13 @@ const styles = StyleSheet.create({
     paddingVertical: 80,
   },
   emptyText: {
-    color: '#64748b',
     fontSize: 15,
   },
   listItem: {
-    backgroundColor: '#fff',
     borderRadius: 12,
     marginVertical: 4,
     elevation: 1,
-    shadowColor: '#0f172a',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
     shadowRadius: 4,
@@ -720,22 +855,18 @@ const styles = StyleSheet.create({
   },
   modalSafeArea: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#fff',
     paddingHorizontal: 8,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#0f172a',
   },
   headerSaveBtn: {
     borderRadius: 8,
@@ -746,11 +877,10 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   formSectionCard: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     marginBottom: 16,
     elevation: 2,
-    shadowColor: '#0f172a',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -758,11 +888,9 @@ const styles = StyleSheet.create({
   cardHeaderTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#0f172a',
   },
   dialogInput: {
     marginBottom: 12,
-    backgroundColor: '#fff',
   },
   formRow: {
     flexDirection: 'row',
@@ -779,9 +907,7 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 8,
-    backgroundColor: '#f1f5f9',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
@@ -797,7 +923,6 @@ const styles = StyleSheet.create({
   imageSelectTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#334155',
   },
   barcodeRow: {
     flexDirection: 'row',
@@ -818,7 +943,6 @@ const styles = StyleSheet.create({
   },
   sectionSublabel: {
     fontSize: 12,
-    color: '#64748b',
     fontWeight: '600',
     marginBottom: 4,
   },
@@ -842,10 +966,8 @@ const styles = StyleSheet.create({
   customFieldTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
     paddingLeft: 12,
     paddingRight: 4,
     paddingVertical: 2,
@@ -854,7 +976,6 @@ const styles = StyleSheet.create({
   },
   customFieldTagText: {
     fontSize: 12,
-    color: '#334155',
   },
   customFieldTagRemove: {
     margin: 0,
@@ -867,7 +988,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   scannerDialog: {
-    backgroundColor: '#fff',
     borderRadius: 16,
   },
   scannerContent: {

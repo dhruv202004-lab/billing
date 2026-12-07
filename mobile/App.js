@@ -1,5 +1,5 @@
 import React, { useContext, useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider as PaperProvider } from 'react-native-paper';
@@ -10,7 +10,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 import { syncService } from './src/services/syncService';
 
 function MainApp() {
-  const { paperTheme, navigationTheme, isDarkMode } = useContext(ThemeContext);
+  const { paperTheme, navigationTheme, isDarkMode, isThemeLoaded, colors } = useContext(ThemeContext);
   const { user } = useContext(AuthContext);
 
   useEffect(() => {
@@ -23,12 +23,19 @@ function MainApp() {
     return () => subscription.remove();
   }, [user]);
 
+  // Wait until saved theme preference is loaded to avoid flashing the wrong theme
+  if (!isThemeLoaded) {
+    return null;
+  }
+
   return (
     <PaperProvider theme={paperTheme}>
-      <NavigationContainer theme={navigationTheme}>
-        <AppNavigator />
-        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      </NavigationContainer>
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <NavigationContainer theme={navigationTheme}>
+          <AppNavigator />
+          <StatusBar style={isDarkMode ? 'light' : 'dark'} backgroundColor={colors.header} />
+        </NavigationContainer>
+      </View>
     </PaperProvider>
   );
 }

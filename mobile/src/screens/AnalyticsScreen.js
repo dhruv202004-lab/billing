@@ -5,17 +5,15 @@ import { useIsFocused } from '@react-navigation/native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 import { dbService } from '../services/dbService';
 
-const NAVY = '#071327';
-const PANEL = '#101f39';
-const MUTED = '#9aabc4';
-const BLUE = '#2584ff';
 const money = value => `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 const monthStart = date => new Date(date.getFullYear(), date.getMonth(), 1);
 
 export default function AnalyticsScreen() {
   const { user } = useContext(AuthContext);
+  const { colors, isDarkMode, fs } = useContext(ThemeContext);
   const isFocused = useIsFocused();
   const [period, setPeriod] = useState('month');
   const [invoices, setInvoices] = useState([]);
@@ -104,8 +102,12 @@ export default function AnalyticsScreen() {
 
   const metricCard = (label, value, detail, color, icon) => (
     <View key={label} style={[styles.metricCard, { backgroundColor: color }]}>
-      <View style={styles.metricIcon}><Text style={{ fontSize: 21 }}>{icon}</Text></View>
-      <View style={{ flex: 1 }}><Text style={styles.metricLabel}>{label}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={styles.metricValue}>{value}</Text><Text style={styles.metricDetail}>{detail}</Text></View>
+      <View style={styles.metricIcon}><Text style={{ fontSize: fs(21), color: '#fff' }}>{icon}</Text></View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.metricLabel, { fontSize: fs(11) }]}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.metricValue, { fontSize: fs(20) }]}>{value}</Text>
+        <Text style={[styles.metricDetail, { fontSize: fs(9) }]}>{detail}</Text>
+      </View>
     </View>
   );
 
@@ -116,21 +118,67 @@ export default function AnalyticsScreen() {
     'GST Report': [`Tax collected · ${money(report.tax)}`, `Discounts · ${money(report.invoices.reduce((sum, invoice) => sum + Number(invoice.discount || 0), 0))}`],
   };
 
+  const panelStyle = [
+    styles.panel,
+    {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+    },
+  ];
+
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <View style={styles.brandIcon}><Text style={{ color: '#fff', fontSize: 25 }}>▥</Text></View>
-          <View style={{ flex: 1 }}><Text style={styles.title}>Reports &amp; Analytics</Text><Text style={styles.subtitle}>Business performance overview</Text></View>
-          <IconButton icon="refresh" iconColor="#fff" onPress={loadData} accessibilityLabel="Refresh analytics" />
+          <View style={[styles.brandIcon, { backgroundColor: colors.primary }]}>
+            <Text style={{ color: colors.onPrimary, fontSize: 25 }}>▥</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: colors.text, fontSize: fs(21) }]}>Reports &amp; Analytics</Text>
+            <Text style={[styles.subtitle, { color: colors.secondaryText, fontSize: fs(14) }]}>Business performance overview</Text>
+          </View>
+          <IconButton icon="refresh" iconColor={colors.text} onPress={loadData} accessibilityLabel="Refresh analytics" />
         </View>
         <View style={styles.toolbar}>
-          <SegmentedButtons value={period} onValueChange={setPeriod} buttons={[
-            { value: 'month', label: 'This Month' }, { value: 'previous', label: 'Last Month' }, { value: 'all', label: 'All Time' },
-          ]} theme={{ colors: { secondaryContainer: '#17325a', onSecondaryContainer: '#fff', outline: '#29405f', onSurface: '#d7e4fa' } }} />
+          <SegmentedButtons
+            value={period}
+            onValueChange={setPeriod}
+            buttons={[
+              { value: 'month', label: 'This Month' },
+              { value: 'previous', label: 'Last Month' },
+              { value: 'all', label: 'All Time' },
+            ]}
+            theme={{
+              colors: {
+                secondaryContainer: colors.selectedBackground,
+                onSecondaryContainer: isDarkMode ? colors.primary : colors.primary,
+                outline: colors.border,
+                onSurface: colors.text,
+              },
+            }}
+          />
           <View style={styles.actionRow}>
-            <Button mode="outlined" icon="download" loading={busy} disabled={busy} textColor="#9ed8ff" onPress={() => exportOrPrint(false)}>Export PDF</Button>
-            <Button mode="outlined" icon="printer" disabled={busy} textColor="#9ed8ff" onPress={() => exportOrPrint(true)}>Print</Button>
+            <Button
+              mode="outlined"
+              icon="download"
+              loading={busy}
+              disabled={busy}
+              textColor={colors.primary}
+              style={{ borderColor: colors.border }}
+              onPress={() => exportOrPrint(false)}
+            >
+              Export PDF
+            </Button>
+            <Button
+              mode="outlined"
+              icon="printer"
+              disabled={busy}
+              textColor={colors.primary}
+              style={{ borderColor: colors.border }}
+              onPress={() => exportOrPrint(true)}
+            >
+              Print
+            </Button>
           </View>
         </View>
 
@@ -141,53 +189,128 @@ export default function AnalyticsScreen() {
           {metricCard('Net Profit', money(report.profit), 'Estimated from purchase prices', '#00765f', '↗')}
         </View>
 
-        <View style={styles.panel}>
-          <View style={styles.panelHeading}><Text style={styles.panelIcon}>▥</Text><View><Text style={styles.panelTitle}>Sales Overview</Text><Text style={styles.panelSub}>Monthly sales trend · last 6 months</Text></View></View>
-          <View style={styles.chart}>
+        <View style={panelStyle}>
+          <View style={styles.panelHeading}>
+            <Text style={[styles.panelIcon, { color: colors.primary, fontSize: fs(20) }]}>▥</Text>
+            <View>
+              <Text style={[styles.panelTitle, { color: colors.text, fontSize: fs(15) }]}>Sales Overview</Text>
+              <Text style={[styles.panelSub, { color: colors.secondaryText, fontSize: fs(11) }]}>Monthly sales trend · last 6 months</Text>
+            </View>
+          </View>
+          <View style={[styles.chart, { borderColor: colors.border }]}>
             {report.trend.map(point => {
               const peak = Math.max(1, ...report.trend.map(item => item.value));
-              return <View key={point.label} style={styles.barColumn}>
-                <Text style={styles.barValue}>{point.value ? money(point.value) : ''}</Text>
-                <View style={[styles.bar, { height: Math.max(4, point.value / peak * 110) }]} />
-                <Text style={styles.axisLabel}>{point.label}</Text>
-              </View>;
+              return (
+                <View key={point.label} style={styles.barColumn}>
+                  <Text style={[styles.barValue, { color: colors.secondaryText, fontSize: fs(9) }]}>
+                    {point.value ? money(point.value) : ''}
+                  </Text>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: Math.max(4, point.value / peak * 110),
+                        backgroundColor: colors.primary,
+                      },
+                    ]}
+                  />
+                  <Text style={[styles.axisLabel, { color: colors.secondaryText, fontSize: fs(10) }]}>{point.label}</Text>
+                </View>
+              );
             })}
           </View>
         </View>
 
-        <View style={styles.panel}>
-          <View style={styles.panelHeading}><Text style={styles.panelIcon}>▰</Text><View><Text style={styles.panelTitle}>Payment Methods</Text><Text style={styles.panelSub}>{report.bills} bills · {money(report.sales)} total</Text></View></View>
-          {Object.entries(report.payment).length ? Object.entries(report.payment).sort((a, b) => b[1] - a[1]).map(([method, amount], index) => (
-            <View key={method} style={styles.paymentRow}>
-              <View style={[styles.dot, { backgroundColor: ['#12a8ff', '#12c98a', '#a342f5', '#ffb321'][index % 4] }]} />
-              <Text style={styles.paymentName}>{method}</Text><Text style={styles.paymentAmount}>{money(amount)}</Text>
-              <Text style={styles.paymentPercent}>{report.sales ? `${Math.round(amount / report.sales * 100)}%` : '0%'}</Text>
+        <View style={panelStyle}>
+          <View style={styles.panelHeading}>
+            <Text style={[styles.panelIcon, { color: colors.primary, fontSize: fs(20) }]}>▰</Text>
+            <View>
+              <Text style={[styles.panelTitle, { color: colors.text, fontSize: fs(15) }]}>Payment Methods</Text>
+              <Text style={[styles.panelSub, { color: colors.secondaryText, fontSize: fs(11) }]}>
+                {report.bills} bills · {money(report.sales)} total
+              </Text>
             </View>
-          )) : <Text style={styles.empty}>No payment data for this period.</Text>}
+          </View>
+          {Object.entries(report.payment).length ? Object.entries(report.payment).sort((a, b) => b[1] - a[1]).map(([method, amount], index) => (
+            <View key={method} style={[styles.paymentRow, { borderColor: colors.border }]}>
+              <View style={[styles.dot, { backgroundColor: ['#12a8ff', '#12c98a', '#a342f5', '#ffb321'][index % 4] }]} />
+              <Text style={[styles.paymentName, { color: colors.text, fontSize: fs(14) }]}>{method}</Text>
+              <Text style={[styles.paymentAmount, { color: colors.text, fontSize: fs(14) }]}>{money(amount)}</Text>
+              <Text style={[styles.paymentPercent, { color: colors.secondaryText, fontSize: fs(13) }]}>
+                {report.sales ? `${Math.round(amount / report.sales * 100)}%` : '0%'}
+              </Text>
+            </View>
+          )) : <Text style={[styles.empty, { color: colors.secondaryText, fontSize: fs(14) }]}>No payment data for this period.</Text>}
         </View>
 
-        <View style={styles.panel}>
-          <View style={styles.panelHeading}><Text style={styles.panelIcon}>⚡</Text><Text style={styles.panelTitle}>Quick Reports</Text></View>
-          <View style={styles.quickGrid}>{[
-            ['Sales Report', '▤', '#0d5cae'], ['Payment Report', '▰', '#077a60'], ['Product Report', '◆', '#5124a7'], ['GST Report', '▦', '#94520a'],
-          ].map(([name, icon, color]) => <Button key={name} mode="contained" icon={icon === '▤' ? 'file-chart-outline' : icon === '▰' ? 'credit-card-outline' : icon === '◆' ? 'package-variant-closed' : 'calculator-variant-outline'} compact style={[styles.quickButton, { backgroundColor: color }]} contentStyle={{ height: 64 }} labelStyle={{ fontSize: 11 }} onPress={() => setActiveReport(name)}>{name}</Button>)}</View>
+        <View style={panelStyle}>
+          <View style={styles.panelHeading}>
+            <Text style={[styles.panelIcon, { color: colors.primary, fontSize: fs(20) }]}>⚡</Text>
+            <Text style={[styles.panelTitle, { color: colors.text, fontSize: fs(15) }]}>Quick Reports</Text>
+          </View>
+          <View style={styles.quickGrid}>
+            {[
+              ['Sales Report', '▤', '#0d5cae'],
+              ['Payment Report', '▰', '#077a60'],
+              ['Product Report', '◆', '#5124a7'],
+              ['GST Report', '▦', '#94520a'],
+            ].map(([name, icon, color]) => (
+              <Button
+                key={name}
+                mode="contained"
+                icon={icon === '▤' ? 'file-chart-outline' : icon === '▰' ? 'credit-card-outline' : icon === '◆' ? 'package-variant-closed' : 'calculator-variant-outline'}
+                compact
+                textColor="#fff"
+                style={[styles.quickButton, { backgroundColor: color }]}
+                contentStyle={{ height: 64 }}
+                labelStyle={{ fontSize: fs(11) }}
+                onPress={() => setActiveReport(name)}
+              >
+                {name}
+              </Button>
+            ))}
+          </View>
         </View>
 
-        <View style={styles.panel}>
-          <View style={styles.panelHeading}><Text style={styles.panelIcon}>🏆</Text><Text style={styles.panelTitle}>Top Selling Products</Text></View>
+        <View style={panelStyle}>
+          <View style={styles.panelHeading}>
+            <Text style={[styles.panelIcon, { color: colors.primary, fontSize: fs(20) }]}>🏆</Text>
+            <Text style={[styles.panelTitle, { color: colors.text, fontSize: fs(15) }]}>Top Selling Products</Text>
+          </View>
           {report.topProducts.length ? report.topProducts.map((item, index) => (
-            <View key={`${item.name}-${index}`} style={styles.productRow}><View style={styles.rank}><Text style={styles.rankText}>{index + 1}</Text></View><Text numberOfLines={1} style={styles.productName}>{item.name}</Text><Text style={styles.productUnits}>{item.quantity} sold</Text><Text style={styles.productSales}>{money(item.sales)}</Text></View>
-          )) : <Text style={styles.empty}>No product sales for this period.</Text>}
+            <View key={`${item.name}-${index}`} style={[styles.productRow, { borderColor: colors.border }]}>
+              <View style={[styles.rank, { backgroundColor: colors.selectedBackground }]}>
+                <Text style={[styles.rankText, { color: colors.primary, fontSize: fs(13) }]}>{index + 1}</Text>
+              </View>
+              <Text numberOfLines={1} style={[styles.productName, { color: colors.text, fontSize: fs(14) }]}>{item.name}</Text>
+              <Text style={[styles.productUnits, { color: colors.secondaryText, fontSize: fs(11) }]}>{item.quantity} sold</Text>
+              <Text style={[styles.productSales, { color: colors.text, fontSize: fs(14) }]}>{money(item.sales)}</Text>
+            </View>
+          )) : <Text style={[styles.empty, { color: colors.secondaryText, fontSize: fs(14) }]}>No product sales for this period.</Text>}
         </View>
       </ScrollView>
 
       <Portal>
-        <Dialog visible={!!activeReport} onDismiss={() => setActiveReport(null)} style={{ backgroundColor: PANEL, maxHeight: '80%' }}>
-          <Dialog.Title style={{ color: '#fff' }}>{activeReport}</Dialog.Title>
-          <Dialog.ScrollArea style={{ maxHeight: 440 }}><ScrollView>
-            {(reports[activeReport] || []).length ? reports[activeReport].map((line, index) => <Text key={`${line}-${index}`} style={styles.dialogRow}>{line}</Text>) : <Text style={styles.empty}>No records for {report.periodLabel.toLowerCase()}.</Text>}
-          </ScrollView></Dialog.ScrollArea>
-          <Dialog.Actions><Button textColor="#6fc5ff" onPress={() => setActiveReport(null)}>Close</Button></Dialog.Actions>
+        <Dialog
+          visible={!!activeReport}
+          onDismiss={() => setActiveReport(null)}
+          style={{ backgroundColor: colors.surface, maxHeight: '80%' }}
+        >
+          <Dialog.Title style={{ color: colors.text }}>{activeReport}</Dialog.Title>
+          <Dialog.ScrollArea style={{ maxHeight: 440, borderColor: colors.border }}>
+            <ScrollView>
+              {(reports[activeReport] || []).length
+                ? reports[activeReport].map((line, index) => (
+                    <Text key={`${line}-${index}`} style={[styles.dialogRow, { color: colors.text, borderColor: colors.border, fontSize: fs(14) }]}>
+                      {line}
+                    </Text>
+                  ))
+                : <Text style={[styles.empty, { color: colors.secondaryText, fontSize: fs(14) }]}>No records for {report.periodLabel.toLowerCase()}.</Text>}
+            </ScrollView>
+          </Dialog.ScrollArea>
+          <Dialog.Actions>
+            <Button textColor={colors.primary} onPress={() => setActiveReport(null)}>Close</Button>
+          </Dialog.Actions>
         </Dialog>
       </Portal>
     </View>
@@ -195,22 +318,43 @@ export default function AnalyticsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: NAVY },
-  content: { padding: 16, paddingTop: 42, paddingBottom: 32 },
+  screen: { flex: 1 },
+  content: { padding: 16, paddingTop: 20, paddingBottom: 32 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  brandIcon: { width: 50, height: 50, borderRadius: 14, backgroundColor: '#155cf5', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  title: { color: '#f3f7ff', fontSize: 21, fontWeight: 'bold' }, subtitle: { color: '#aebbd0', marginTop: 2 },
-  toolbar: { marginBottom: 14 }, actionRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 10 },
+  brandIcon: { width: 50, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  title: { fontSize: 21, fontWeight: 'bold' },
+  subtitle: { marginTop: 2 },
+  toolbar: { marginBottom: 14 },
+  actionRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 10 },
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 9, marginBottom: 14 },
   metricCard: { width: '48.5%', minHeight: 106, borderRadius: 13, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 9 },
   metricIcon: { width: 38, height: 38, borderRadius: 22, backgroundColor: '#ffffff22', alignItems: 'center', justifyContent: 'center' },
-  metricLabel: { color: '#e3edff', fontSize: 11 }, metricValue: { color: '#fff', fontSize: 20, fontWeight: 'bold', marginTop: 3 }, metricDetail: { color: '#d6e4fa', fontSize: 9, marginTop: 4 },
-  panel: { backgroundColor: PANEL, borderColor: '#213451', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 13 },
-  panelHeading: { flexDirection: 'row', alignItems: 'center', marginBottom: 13, gap: 10 }, panelIcon: { fontSize: 20, color: '#26aaff' }, panelTitle: { color: '#f4f7fc', fontWeight: 'bold', fontSize: 15 }, panelSub: { color: MUTED, fontSize: 11, marginTop: 2 },
-  chart: { height: 168, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', borderBottomWidth: 1, borderColor: '#40516b', paddingTop: 16 },
-  barColumn: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end' }, bar: { width: '55%', minWidth: 20, backgroundColor: BLUE, borderTopLeftRadius: 5, borderTopRightRadius: 5 }, barValue: { color: '#c8d7ef', fontSize: 9, marginBottom: 4 }, axisLabel: { color: MUTED, fontSize: 10, marginTop: 5 },
-  paymentRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#2b3d58' }, dot: { width: 9, height: 9, borderRadius: 5, marginRight: 9 }, paymentName: { flex: 1, color: '#e7edf7' }, paymentAmount: { color: '#d8e3f3', marginRight: 12 }, paymentPercent: { color: '#a9bbd3', width: 40, textAlign: 'right' },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, quickButton: { flexGrow: 1, flexBasis: '47%', borderRadius: 10 },
-  productRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#2b3d58', gap: 8 }, rank: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#203d65', alignItems: 'center', justifyContent: 'center' }, rankText: { color: '#cfe2ff', fontWeight: 'bold' }, productName: { flex: 1, color: '#eff4fc' }, productUnits: { color: MUTED, fontSize: 11 }, productSales: { color: '#e9f2ff', fontWeight: '600', minWidth: 58, textAlign: 'right' },
-  empty: { color: MUTED, paddingVertical: 8 }, dialogRow: { color: '#e8effa', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#34445d' },
+  metricLabel: { color: '#e3edff', fontSize: 11 },
+  metricValue: { color: '#fff', fontSize: 20, fontWeight: 'bold', marginTop: 3 },
+  metricDetail: { color: '#d6e4fa', fontSize: 9, marginTop: 4 },
+  panel: { borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 13 },
+  panelHeading: { flexDirection: 'row', alignItems: 'center', marginBottom: 13, gap: 10 },
+  panelIcon: { fontSize: 20 },
+  panelTitle: { fontWeight: 'bold', fontSize: 15 },
+  panelSub: { fontSize: 11, marginTop: 2 },
+  chart: { height: 168, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', borderBottomWidth: 1, paddingTop: 16 },
+  barColumn: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
+  bar: { width: '55%', minWidth: 20, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
+  barValue: { fontSize: 9, marginBottom: 4 },
+  axisLabel: { fontSize: 10, marginTop: 5 },
+  paymentRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  dot: { width: 9, height: 9, borderRadius: 5, marginRight: 9 },
+  paymentName: { flex: 1 },
+  paymentAmount: { marginRight: 12 },
+  paymentPercent: { width: 40, textAlign: 'right' },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  quickButton: { flexGrow: 1, flexBasis: '47%', borderRadius: 10 },
+  productRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+  rank: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  rankText: { fontWeight: 'bold' },
+  productName: { flex: 1 },
+  productUnits: { fontSize: 11 },
+  productSales: { fontWeight: '600', minWidth: 58, textAlign: 'right' },
+  empty: { paddingVertical: 8 },
+  dialogRow: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
 });

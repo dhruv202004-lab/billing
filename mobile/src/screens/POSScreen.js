@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
-import { View, StyleSheet, ScrollView, Modal, FlatList, Alert, Image, Linking, Platform } from 'react-native';
-import { Text, TextInput, Button, Card, IconButton, Divider, Portal, Dialog, List, Chip, useTheme } from 'react-native-paper';
+import { View, StyleSheet, ScrollView, Modal, FlatList, Alert, Image, Linking, Platform, useWindowDimensions } from 'react-native';
+import { Text, TextInput, Button, Card, IconButton, Divider, Portal, Dialog, List, Chip } from 'react-native-paper';
 import { useIsFocused } from '@react-navigation/native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 import { dbService } from '../services/dbService';
 import { syncService } from '../services/syncService';
 import { pdfService } from '../services/pdfService';
@@ -17,17 +18,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function POSScreen() {
   const { user } = useContext(AuthContext);
-  const theme = useTheme();
+  const { colors, isDarkMode, fs } = useContext(ThemeContext);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const isWideLayout = windowWidth >= 768;
   const isFocused = useIsFocused();
 
   const getAvatarColor = (name) => {
-    const colors = ['#00bfa5', '#3f51b5', '#ff5722', '#673ab7', '#e91e63', '#795548', '#2196f3', '#4caf50'];
+    const avatarColors = ['#00bfa5', '#3f51b5', '#ff5722', '#673ab7', '#e91e63', '#795548', '#2196f3', '#4caf50'];
     let hash = 0;
     for (let i = 0; i < name.length; i++) {
       hash = name.charCodeAt(i) + ((hash << 5) - hash);
     }
-    const index = Math.abs(hash % colors.length);
-    return colors[index];
+    const index = Math.abs(hash % avatarColors.length);
+    return avatarColors[index];
   };
 
   const getInitials = (name) => {
@@ -227,6 +230,10 @@ export default function POSScreen() {
     }
   };
 
+  const removeFromCart = (itemId) => {
+    setCart(cart.filter(i => i.id !== itemId));
+  };
+
   const handleQuickCustomerCreate = async () => {
     if (!newCustName || !newCustPhone) return;
     try {
@@ -294,7 +301,6 @@ export default function POSScreen() {
           });
         }
       } else if (finalCustName && finalCustName.toLowerCase() !== 'walk-in customer') {
-        // Query if custom customer already exists by phone
         let existingCust = null;
         if (finalCustPhone) {
           existingCust = await db.getFirstAsync('SELECT * FROM customers WHERE phone = ? AND user_id = ?;', [finalCustPhone, user.id]);
@@ -311,7 +317,6 @@ export default function POSScreen() {
             });
           }
         } else {
-          // Auto-save new customer to database
           const newCust = await dbService.addCustomer(user.id, {
             name: finalCustName,
             phone: finalCustPhone,
@@ -383,7 +388,6 @@ export default function POSScreen() {
     } catch (err) {
       console.error(err);
       const errMsg = err.message || '';
-      // Only show error if it is not a user cancelation/dismissal rejection
       if (!errMsg.includes('rejected') && !errMsg.includes('cancel') && !errMsg.includes('dismiss')) {
         Alert.alert('PDF Error', 'Failed to generate PDF invoice.');
       }
@@ -436,7 +440,7 @@ export default function POSScreen() {
     const cleanPhone = phone.replace(/[^0-9+]/g, '');
 
     const itemsList = newInvoice.items || [];
-    const itemsText = itemsList.map((item, idx) => 
+    const itemsText = itemsList.map((item, idx) =>
       `${idx + 1}. *${item.name}* - ${item.quantity}x @ ₹${item.price.toFixed(2)} = ₹${item.total.toFixed(2)}`
     ).join('\n');
 
@@ -490,7 +494,6 @@ Thank you for your business!`;
       );
       const fileName = `Invoice_${String(newInvoice.invoice_number).replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
 
-      // Expo Go does not include react-native-share, so use the system PDF share sheet there.
       const { NativeModules } = require('react-native');
       if (NativeModules.RNShare) {
         const Share = require('react-native-share').default;
@@ -587,276 +590,381 @@ Thank you for your business!`;
     (p.sku && p.sku.toLowerCase().includes(searchProductQuery.toLowerCase()))
   );
 
-  return (
-    <Portal.Host>
-      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-        {/* Customer Selection Card */}
-        <Card style={[styles.customerCard, { backgroundColor: theme.colors.surface }]}>
-          <Card.Content style={styles.customerContent}>
-            <View style={styles.customerHeaderRow}>
-              <Text style={[styles.custLabel, { color: theme.colors.onSurface + '99' }]}>Customer Details</Text>
-              <Button
-                mode="text"
-                compact
-                onPress={() => setCustomerModalVisible(true)}
-                textColor={theme.colors.primary}
-                icon="account-search-outline"
-                labelStyle={{ fontSize: 13, fontWeight: '600' }}
-              >
-                {selectedCustomer ? 'Change Customer' : 'Select from Directory'}
-              </Button>
-            </View>
+  const cardSurfaceStyle = {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: isDarkMode ? 1 : 0,
+  };
 
-            {selectedCustomer ? (
-              <View style={[styles.selectedCustomerBox, { backgroundColor: theme.colors.background, borderColor: theme.colors.outlineVariant }]}>
-                <View style={[styles.avatar, { backgroundColor: getAvatarColor(selectedCustomer.name), marginLeft: 0 }]}>
-                  <Text style={styles.avatarText}>{getInitials(selectedCustomer.name)}</Text>
-                </View>
-                <View style={styles.selectedCustomerDetails}>
-                  <Text style={[styles.selectedCustName, { color: theme.colors.onSurface }]}>{selectedCustomer.name}</Text>
-                  <Text style={[styles.selectedCustPhone, { color: theme.colors.onSurface + '99' }]}>{selectedCustomer.phone}</Text>
-                </View>
-                <IconButton
-                  icon="close-circle-outline"
-                  iconColor="#ef4444"
-                  size={22}
-                  onPress={() => setSelectedCustomer(null)}
-                  style={{ margin: 0 }}
-                />
-              </View>
-            ) : (
-              <View style={styles.customCustomerForm}>
-                <TextInput
-                  placeholder="Customer Name"
-                  placeholderTextColor={theme.colors.onSurface + '66'}
-                  textColor={theme.colors.onSurface}
-                  value={customCustomerName}
-                  onChangeText={setCustomCustomerName}
-                  mode="outlined"
-                  dense
-                  style={[styles.customCustomerInput, { backgroundColor: theme.colors.background }]}
-                  activeOutlineColor={theme.colors.primary}
-                  outlineColor={theme.colors.outlineVariant}
-                  left={<TextInput.Icon icon="account-outline" color={theme.colors.onSurface + '88'} size={20} />}
-                />
-                <TextInput
-                  placeholder="Mobile Number "
-                  placeholderTextColor={theme.colors.onSurface + '66'}
-                  textColor={theme.colors.onSurface}
-                  value={customCustomerPhone}
-                  onChangeText={setCustomCustomerPhone}
-                  keyboardType="phone-pad"
-                  mode="outlined"
-                  dense
-                  style={[styles.customCustomerInput, { marginLeft: 8, backgroundColor: theme.colors.background }]}
-                  activeOutlineColor={theme.colors.primary}
-                  outlineColor={theme.colors.outlineVariant}
-                  left={<TextInput.Icon icon="phone-outline" color={theme.colors.onSurface + '88'} size={20} />}
-                />
-              </View>
-            )}
-          </Card.Content>
-        </Card>
+  const cartListMaxHeight = isWideLayout
+    ? Math.max(260, Math.round(windowHeight * 0.62))
+    : Math.max(220, Math.round(windowHeight * 0.38));
 
-        {/* POS Cart List Header */}
-        <View style={styles.cartHeaderRow}>
-          <Text style={[styles.cartTitle, { color: theme.colors.onBackground }]}>Billing Cart ({cart.length} items)</Text>
-          <View style={{ flexDirection: 'row' }}>
-            <IconButton
-              icon="barcode-scan"
-              iconColor={theme.colors.primary}
-              size={24}
-              onPress={openBarcodeScanner}
-              style={{ marginRight: 4 }}
-            />
+  const cartSection = (
+    <View style={[styles.cartSection, isWideLayout && styles.wideLeftColumn]}>
+      {/* Customer Selection Card */}
+      <Card style={[styles.customerCard, cardSurfaceStyle]}>
+        <Card.Content style={styles.customerContent}>
+          <View style={styles.customerHeaderRow}>
+            <Text style={[styles.custLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Customer Details</Text>
             <Button
-              icon="plus"
-              mode="contained"
-              buttonColor={theme.colors.primary}
-              onPress={() => setProductModalVisible(true)}
+              mode="text"
+              compact
+              onPress={() => setCustomerModalVisible(true)}
+              textColor={colors.primary}
+              icon="account-search-outline"
+              labelStyle={{ fontSize: fs(13), fontWeight: '600' }}
             >
-              Add Item
+              {selectedCustomer ? 'Change Customer' : 'Select from Directory'}
             </Button>
           </View>
-        </View>
 
-        {cart.length === 0 ? (
-          <View style={styles.emptyCartContainer}>
-            <IconButton icon="calculator" size={48} iconColor={theme.colors.onBackground + '44'} />
-            <Text style={[styles.emptyCartText, { color: theme.colors.onBackground + '99' }]}>POS terminal ready. Scan or add items to start billing.</Text>
-          </View>
-        ) : (
-          <ScrollView style={[styles.cartList, { backgroundColor: theme.colors.surface }]}>
-            {cart.map((item) => (
-              <View key={item.id}>
-                <View style={styles.cartItemRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.itemName, { color: theme.colors.onSurface }]}>{item.name}</Text>
-                    <Text style={[styles.itemSub, { color: theme.colors.onSurface + '99' }]}>₹ {item.price.toFixed(2)} each</Text>
-                  </View>
-                  <View style={[styles.qtyContainer, { borderColor: theme.colors.outlineVariant }]}>
-                    <IconButton
-                      icon="minus"
-                      size={20}
-                      iconColor={theme.colors.primary}
-                      onPress={() => updateQuantity(item.id, -1)}
-                      style={styles.qtyBtn}
-                    />
-                    <Text style={[styles.qtyText, { color: theme.colors.onSurface }]}>{item.quantity}</Text>
-                    <IconButton
-                      icon="plus"
-                      size={20}
-                      iconColor={theme.colors.primary}
-                      onPress={() => updateQuantity(item.id, 1)}
-                      style={styles.qtyBtn}
-                    />
-                  </View>
-                  <Text style={[styles.itemTotal, { color: theme.colors.onSurface }]}>₹ {item.total.toFixed(2)}</Text>
+          {selectedCustomer ? (
+            <View
+              style={[
+                styles.selectedCustomerBox,
+                { backgroundColor: colors.inputBackground, borderColor: colors.border },
+              ]}
+            >
+              <View style={[styles.avatar, { backgroundColor: getAvatarColor(selectedCustomer.name), marginLeft: 0 }]}>
+                <Text style={styles.avatarText}>{getInitials(selectedCustomer.name)}</Text>
+              </View>
+              <View style={styles.selectedCustomerDetails}>
+                <Text numberOfLines={1} style={[styles.selectedCustName, { color: colors.text, fontSize: fs(15) }]}>
+                  {selectedCustomer.name}
+                </Text>
+                <Text numberOfLines={1} style={[styles.selectedCustPhone, { color: colors.secondaryText, fontSize: fs(12) }]}>
+                  {selectedCustomer.phone}
+                </Text>
+              </View>
+              <IconButton
+                icon="close-circle-outline"
+                iconColor={colors.error}
+                size={22}
+                onPress={() => setSelectedCustomer(null)}
+                style={{ margin: 0 }}
+              />
+            </View>
+          ) : (
+            <View style={styles.customCustomerForm}>
+              <TextInput
+                placeholder="Customer Name"
+                placeholderTextColor={colors.placeholder}
+                textColor={colors.text}
+                value={customCustomerName}
+                onChangeText={setCustomCustomerName}
+                mode="outlined"
+                dense
+                style={[styles.customCustomerInput, { backgroundColor: colors.inputBackground, fontSize: fs(13) }]}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
+                left={<TextInput.Icon icon="account-outline" color={colors.secondaryText} size={20} />}
+              />
+              <TextInput
+                placeholder="Mobile Number"
+                placeholderTextColor={colors.placeholder}
+                textColor={colors.text}
+                value={customCustomerPhone}
+                onChangeText={setCustomCustomerPhone}
+                keyboardType="phone-pad"
+                mode="outlined"
+                dense
+                style={[styles.customCustomerInput, { marginLeft: 8, backgroundColor: colors.inputBackground, fontSize: fs(13) }]}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
+                left={<TextInput.Icon icon="phone-outline" color={colors.secondaryText} size={20} />}
+              />
+            </View>
+          )}
+        </Card.Content>
+      </Card>
+
+      {/* POS Cart List Header */}
+      <View style={styles.cartHeaderRow}>
+        <Text style={[styles.cartTitle, { color: colors.text, fontSize: fs(16) }]}>Billing Cart ({cart.length} items)</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <IconButton
+            icon="barcode-scan"
+            iconColor={colors.primary}
+            size={24}
+            onPress={openBarcodeScanner}
+            style={{ marginRight: 4 }}
+          />
+          <Button
+            icon="plus"
+            mode="contained"
+            buttonColor={colors.primary}
+            textColor={colors.onPrimary}
+            onPress={() => setProductModalVisible(true)}
+          >
+            Add Item
+          </Button>
+        </View>
+      </View>
+
+      {cart.length === 0 ? (
+        <View style={[styles.emptyCartContainer, cardSurfaceStyle, { borderRadius: 12, paddingVertical: 20 }]}>
+          <IconButton icon="calculator" size={44} iconColor={colors.placeholder} />
+          <Text style={[styles.emptyCartText, { color: colors.secondaryText, fontSize: fs(14) }]}>
+            POS terminal ready. Scan or add items to start billing.
+          </Text>
+        </View>
+      ) : (
+        <View style={[styles.cartListWrapper, cardSurfaceStyle, { maxHeight: cartListMaxHeight }]}>
+          <ScrollView
+            style={styles.cartListScroll}
+            contentContainerStyle={styles.cartListContent}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator
+          >
+            {cart.map((item, idx) => (
+              <View
+                key={item.id}
+                style={[
+                  styles.cartItemCard,
+                  {
+                    backgroundColor: colors.inputBackground,
+                    borderColor: colors.border,
+                    marginBottom: idx === cart.length - 1 ? 0 : 8,
+                  },
+                ]}
+              >
+                <View style={styles.cartItemInfo}>
+                  <Text numberOfLines={2} style={[styles.itemName, { color: colors.text, fontSize: fs(15) }]}>
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.itemSub, { color: colors.secondaryText, fontSize: fs(12) }]}>
+                    ₹{Number(item.price).toFixed(2)} × {item.quantity}
+                  </Text>
                 </View>
-                <Divider />
+
+                <View style={[styles.qtyContainer, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                  <IconButton
+                    icon="minus"
+                    size={16}
+                    iconColor={colors.primary}
+                    onPress={() => updateQuantity(item.id, -1)}
+                    style={styles.qtyBtn}
+                  />
+                  <Text style={[styles.qtyText, { color: colors.text, fontSize: fs(14) }]}>{item.quantity}</Text>
+                  <IconButton
+                    icon="plus"
+                    size={16}
+                    iconColor={colors.primary}
+                    onPress={() => updateQuantity(item.id, 1)}
+                    style={styles.qtyBtn}
+                  />
+                </View>
+
+                <View style={styles.cartItemRight}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.itemTotal, { color: colors.text, fontSize: fs(14) }]}>
+                    ₹{Number(item.total).toFixed(2)}
+                  </Text>
+                  <IconButton
+                    icon="delete-outline"
+                    size={18}
+                    iconColor={colors.error}
+                    onPress={() => removeFromCart(item.id)}
+                    style={styles.deleteItemBtn}
+                    accessibilityLabel={`Remove ${item.name}`}
+                  />
+                </View>
               </View>
             ))}
           </ScrollView>
-        )}
+        </View>
+      )}
+    </View>
+  );
 
-        {/* Calculations and Checkout Footer */}
-        <Card style={[styles.footerCard, { backgroundColor: theme.colors.surface }]}>
-          <Card.Content style={styles.footerContent}>
-            <View style={styles.inputRow}>
-              <TextInput
-                label="Discount (%)"
-                value={discount}
-                onChangeText={setDiscount}
-                keyboardType="numeric"
-                mode="outlined"
-                dense
-                textColor={theme.colors.onSurface}
-                style={[styles.calcInput, { flex: 1.2, backgroundColor: theme.colors.background }]}
-                activeOutlineColor={theme.colors.primary}
-                outlineColor={theme.colors.outlineVariant}
-              />
-              <TextInput
-                label="Tax Rate (%)"
-                value={taxRate}
-                onChangeText={setTaxRate}
-                keyboardType="numeric"
-                mode="outlined"
-                dense
-                textColor={theme.colors.onSurface}
-                style={[styles.calcInput, { flex: 1, backgroundColor: theme.colors.background }]}
-                activeOutlineColor={theme.colors.primary}
-                outlineColor={theme.colors.outlineVariant}
-                disabled={taxType === 'None'}
-              />
-            </View>
+  const summarySection = (
+    <Card
+      style={[
+        styles.footerCard,
+        cardSurfaceStyle,
+        isWideLayout ? styles.wideRightColumn : { maxHeight: Math.round(windowHeight * 0.44) },
+      ]}
+    >
+      <ScrollView
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Card.Content style={styles.footerContent}>
+          <View style={styles.inputRow}>
+            <TextInput
+              label="Discount (%)"
+              value={discount}
+              onChangeText={setDiscount}
+              keyboardType="numeric"
+              mode="outlined"
+              dense
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.calcInput, { flex: 1.15, backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
+            />
+            <TextInput
+              label="Tax Rate (%)"
+              value={taxRate}
+              onChangeText={setTaxRate}
+              keyboardType="numeric"
+              mode="outlined"
+              dense
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[
+                styles.calcInput,
+                {
+                  flex: 1,
+                  backgroundColor: taxType === 'None' ? colors.disabled : colors.inputBackground,
+                },
+              ]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
+              disabled={taxType === 'None'}
+            />
+          </View>
 
-            {/* GST Type Selector */}
-            <View style={styles.taxSelectorRow}>
-              <Text style={[styles.taxLabel, { color: theme.colors.onSurface + 'b3' }]}>Tax Type:</Text>
-              <View style={styles.taxOptions}>
-                {['GST', 'IGST', 'None'].map((type) => (
+          {/* GST Type Selector */}
+          <View style={styles.taxSelectorRow}>
+            <Text style={[styles.taxLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Tax Type:</Text>
+            <View style={styles.taxOptions}>
+              {['GST', 'IGST', 'None'].map((type) => {
+                const isSelected = taxType === type;
+                return (
                   <Chip
                     key={type}
-                    selected={taxType === type}
+                    compact
+                    selected={isSelected}
                     onPress={() => setTaxType(type)}
                     style={[
-                      styles.taxChip, 
-                      { backgroundColor: theme.colors.background },
-                      taxType === type ? { backgroundColor: theme.colors.primary } : null
+                      styles.taxChip,
+                      {
+                        backgroundColor: isSelected ? colors.primary : colors.inputBackground,
+                        borderColor: isSelected ? colors.primary : colors.border,
+                        borderWidth: 1,
+                      },
                     ]}
-                    textStyle={{ color: taxType === type ? '#fff' : theme.colors.primary, fontWeight: '600' }}
-                    selectedColor={taxType === type ? '#fff' : theme.colors.primary}
+                    textStyle={{
+                      color: isSelected ? colors.onPrimary : colors.text,
+                      fontWeight: '600',
+                      fontSize: fs(11),
+                      marginVertical: 0,
+                    }}
+                    selectedColor={isSelected ? colors.onPrimary : colors.text}
                     showSelectedOverlay={false}
                   >
                     {type}
                   </Chip>
-                ))}
-              </View>
+                );
+              })}
             </View>
+          </View>
 
-            {/* Payment Method Selector */}
-            <View style={styles.paymentContainer}>
-              <Text style={[styles.payLabel, { color: theme.colors.onSurface + 'b3' }]}>Payment:</Text>
-              <View style={styles.payOptionRow}>
-                {['Cash', 'Card', 'UPI', 'Credit'].map((method) => (
+          {/* Payment Method Selector */}
+          <View style={styles.paymentContainer}>
+            <Text style={[styles.payLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Payment:</Text>
+            <View style={styles.payOptionRow}>
+              {['Cash', 'Card', 'UPI', 'Credit'].map((method) => {
+                const isSelected = paymentMethod === method;
+                return (
                   <Chip
                     key={method}
-                    selected={paymentMethod === method}
+                    compact
+                    selected={isSelected}
                     onPress={() => setPaymentMethod(method)}
                     style={[
-                      styles.payChip, 
-                      { backgroundColor: theme.colors.background },
-                      paymentMethod === method ? { backgroundColor: theme.colors.primary } : null
+                      styles.payChip,
+                      {
+                        backgroundColor: isSelected ? colors.primary : colors.inputBackground,
+                        borderColor: isSelected ? colors.primary : colors.border,
+                        borderWidth: 1,
+                      },
                     ]}
-                    textStyle={{ color: paymentMethod === method ? '#fff' : theme.colors.primary, fontWeight: '600' }}
-                    selectedColor={paymentMethod === method ? '#fff' : theme.colors.primary}
+                    textStyle={{
+                      color: isSelected ? colors.onPrimary : colors.text,
+                      fontWeight: '600',
+                      fontSize: fs(11),
+                      marginVertical: 0,
+                      marginHorizontal: 6,
+                    }}
+                    selectedColor={isSelected ? colors.onPrimary : colors.text}
                     showSelectedOverlay={false}
                   >
                     {method}
                   </Chip>
-                ))}
-              </View>
+                );
+              })}
             </View>
+          </View>
 
-            <Divider style={{ marginVertical: 8 }} />
+          <Divider style={{ marginVertical: 6, backgroundColor: colors.border }} />
 
-            {/* Totals Summary with CGST/SGST/IGST breakouts */}
-            <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: theme.colors.onSurface + 'b3' }]}>Subtotal</Text>
-              <Text style={[styles.summaryVal, { color: theme.colors.onSurface }]}>₹{subtotal.toFixed(2)}</Text>
-            </View>
+          {/* Totals Summary with CGST/SGST/IGST breakouts */}
+          <View style={styles.summaryRow}>
+            <Text style={[styles.summaryLabel, { color: colors.secondaryText, fontSize: fs(13) }]}>Subtotal</Text>
+            <Text style={[styles.summaryVal, { color: colors.text, fontSize: fs(13) }]}>₹{subtotal.toFixed(2)}</Text>
+          </View>
 
-            {taxType !== 'None' && (
-              <>
-                <View style={styles.summaryRow}>
-                  <Text style={[styles.summaryLabel, { color: theme.colors.onSurface + 'b3' }]}>Tax ({taxType} {taxRate}%)</Text>
-                  <Text style={[styles.summaryVal, { color: theme.colors.onSurface }]}>+₹{taxAmt.toFixed(2)}</Text>
-                </View>
-                {cgstAmt > 0 && (
-                  <View style={styles.summaryRow}>
-                    <Text style={[styles.taxBreakoutLabel, { color: theme.colors.onSurface + '99' }]}>  - CGST</Text>
-                    <Text style={[styles.taxBreakoutVal, { color: theme.colors.onSurface + 'cc' }]}>+₹{cgstAmt.toFixed(2)}</Text>
-                  </View>
-                )}
-                {sgstAmt > 0 && (
-                  <View style={styles.summaryRow}>
-                    <Text style={[styles.taxBreakoutLabel, { color: theme.colors.onSurface + '99' }]}>  - SGST</Text>
-                    <Text style={[styles.taxBreakoutVal, { color: theme.colors.onSurface + 'cc' }]}>+₹{sgstAmt.toFixed(2)}</Text>
-                  </View>
-                )}
-                {igstAmt > 0 && (
-                  <View style={styles.summaryRow}>
-                    <Text style={[styles.taxBreakoutLabel, { color: theme.colors.onSurface + '99' }]}>  - IGST</Text>
-                    <Text style={[styles.taxBreakoutVal, { color: theme.colors.onSurface + 'cc' }]}>+₹{igstAmt.toFixed(2)}</Text>
-                  </View>
-                )}
-              </>
-            )}
-
-            {discountAmt >= 0 && (
+          {taxType !== 'None' && (
+            <>
               <View style={styles.summaryRow}>
-                <Text style={[styles.summaryLabel, { color: theme.colors.onSurface + 'b3' }]}>Discount ({discountPercent.toFixed(2)}%)</Text>
-                <Text style={[styles.summaryVal, { color: 'red' }]}>-₹{discountAmt.toFixed(2)}</Text>
+                <Text style={[styles.summaryLabel, { color: colors.secondaryText, fontSize: fs(13) }]}>Tax ({taxType} {taxRate}%)</Text>
+                <Text style={[styles.summaryVal, { color: colors.text, fontSize: fs(13) }]}>+₹{taxAmt.toFixed(2)}</Text>
               </View>
-            )}
+              {cgstAmt > 0 && sgstAmt > 0 && (
+                <View style={styles.summaryRow}>
+                  <Text style={[styles.taxBreakoutLabel, { color: colors.placeholder, fontSize: fs(11) }]}>
+                    CGST: ₹{cgstAmt.toFixed(2)}  ·  SGST: ₹{sgstAmt.toFixed(2)}
+                  </Text>
+                </View>
+              )}
+              {igstAmt > 0 && (
+                <View style={styles.summaryRow}>
+                  <Text style={[styles.taxBreakoutLabel, { color: colors.placeholder, fontSize: fs(11) }]}>  - IGST</Text>
+                  <Text style={[styles.taxBreakoutVal, { color: colors.secondaryText, fontSize: fs(11) }]}>+₹{igstAmt.toFixed(2)}</Text>
+                </View>
+              )}
+            </>
+          )}
 
-            <View style={[styles.summaryRow, { marginTop: 4 }]}>
-              <Text style={[styles.grandLabel, { color: theme.colors.onSurface }]}>Total Amount</Text>
-              <Text style={[styles.grandVal, { color: theme.colors.onSurface }]}>₹{total.toFixed(2)}</Text>
+          {discountAmt >= 0 && (
+            <View style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: colors.secondaryText, fontSize: fs(13) }]}>Discount ({discountPercent.toFixed(2)}%)</Text>
+              <Text style={[styles.summaryVal, { color: colors.error, fontSize: fs(13) }]}>-₹{discountAmt.toFixed(2)}</Text>
             </View>
+          )}
 
-            <Button
-              mode="contained"
-              buttonColor={theme.colors.secondary}
-              onPress={handleCheckout}
-              disabled={cart.length === 0}
-              style={styles.checkoutBtn}
-              contentStyle={{ paddingVertical: 4 }}
-            >
-              Generate Bill
-            </Button>
-          </Card.Content>
-        </Card>
+          <View style={[styles.summaryRow, { marginTop: 3 }]}>
+            <Text style={[styles.grandLabel, { color: colors.primary, fontSize: fs(16) }]}>Total Amount</Text>
+            <Text style={[styles.grandVal, { color: colors.primary, fontSize: fs(18) }]}>₹{total.toFixed(2)}</Text>
+          </View>
+
+          <Button
+            mode="contained"
+            buttonColor={colors.primary}
+            textColor={colors.onPrimary}
+            onPress={handleCheckout}
+            disabled={cart.length === 0}
+            style={styles.checkoutBtn}
+            contentStyle={{ paddingVertical: 2 }}
+          >
+            Generate Bill
+          </Button>
+        </Card.Content>
+      </ScrollView>
+    </Card>
+  );
+
+  return (
+    <Portal.Host>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={[styles.billingLayout, isWideLayout && styles.billingLayoutWide]}>
+          {cartSection}
+          {summarySection}
+        </View>
 
         {/* MODAL: Select Customer */}
         <Modal
@@ -864,17 +972,21 @@ Thank you for your business!`;
           animationType="slide"
           onRequestClose={() => setCustomerModalVisible(false)}
         >
-          <View style={[styles.modalContainer, { backgroundColor: theme.colors.background }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.colors.outlineVariant }]}>
-              <Text style={[styles.modalTitle, { color: theme.colors.onBackground }]}>Select Customer</Text>
-              <IconButton icon="close" iconColor={theme.colors.onBackground} onPress={() => setCustomerModalVisible(false)} />
+          <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text, fontSize: fs(20) }]}>Select Customer</Text>
+              <IconButton icon="close" iconColor={colors.text} onPress={() => setCustomerModalVisible(false)} />
             </View>
 
             <View style={styles.modalActionRow}>
               <Button
                 mode="contained"
-                buttonColor={theme.colors.primary}
-                onPress={() => setSelectedCustomer(null) || setCustomerModalVisible(false)}
+                buttonColor={colors.primary}
+                textColor={colors.onPrimary}
+                onPress={() => {
+                  setSelectedCustomer(null);
+                  setCustomerModalVisible(false);
+                }}
                 style={{ flex: 1, marginRight: 8 }}
               >
                 Walk-in Customer
@@ -882,8 +994,8 @@ Thank you for your business!`;
               <Button
                 mode="outlined"
                 onPress={() => setNewCustDialogVisible(true)}
-                textColor={theme.colors.primary}
-                style={{ borderColor: theme.colors.primary }}
+                textColor={colors.primary}
+                style={{ borderColor: colors.primary }}
               >
                 + New Customer
               </Button>
@@ -892,13 +1004,13 @@ Thank you for your business!`;
             <FlatList
               data={customers}
               keyExtractor={(item) => item.id}
-              ItemSeparatorComponent={() => <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />}
+              contentContainerStyle={{ paddingBottom: 24, gap: 8 }}
               renderItem={({ item }) => (
                 <List.Item
                   title={item.name}
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description={item.phone}
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                   left={() => (
                     <View style={[styles.avatar, { backgroundColor: getAvatarColor(item.name) }]}>
                       <Text style={styles.avatarText}>{getInitials(item.name)}</Text>
@@ -908,7 +1020,14 @@ Thank you for your business!`;
                     setSelectedCustomer(item);
                     setCustomerModalVisible(false);
                   }}
-                  style={styles.listItem}
+                  style={[
+                    styles.listItem,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      borderWidth: isDarkMode ? 1 : 0,
+                    },
+                  ]}
                 />
               )}
             />
@@ -921,44 +1040,51 @@ Thank you for your business!`;
           animationType="slide"
           onRequestClose={() => setProductModalVisible(false)}
         >
-          <View style={[styles.modalContainer, { backgroundColor: theme.colors.background }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.colors.outlineVariant }]}>
-              <Text style={[styles.modalTitle, { color: theme.colors.onBackground }]}>Add Product to Bill</Text>
-              <IconButton icon="close" iconColor={theme.colors.onBackground} onPress={() => setProductModalVisible(false)} />
+          <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.text, fontSize: fs(20) }]}>Add Product to Bill</Text>
+              <IconButton icon="close" iconColor={colors.text} onPress={() => setProductModalVisible(false)} />
             </View>
 
             <TextInput
               placeholder="Search by Name or SKU..."
-              placeholderTextColor={theme.colors.onSurface + '66'}
-              textColor={theme.colors.onSurface}
+              placeholderTextColor={colors.placeholder}
+              textColor={colors.text}
               value={searchProductQuery}
               onChangeText={setSearchProductQuery}
               mode="outlined"
-              style={[styles.searchBar, { backgroundColor: theme.colors.surface }]}
-              activeOutlineColor={theme.colors.primary}
-              outlineColor={theme.colors.outlineVariant}
+              style={[styles.searchBar, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
 
             <FlatList
               data={filteredProducts}
               keyExtractor={(item) => item.id}
-              ItemSeparatorComponent={() => <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />}
+              contentContainerStyle={{ paddingBottom: 24, gap: 8 }}
               renderItem={({ item }) => (
                 <List.Item
                   title={item.name}
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description={`Price: ₹${item.price.toFixed(2)} | Stock: ${item.stock} | SKU: ${item.sku || 'N/A'}`}
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                   left={() => (
                     item.image ? (
                       <Image source={{ uri: item.image }} style={styles.listProductImage} />
                     ) : (
-                      <List.Icon icon="package-variant-closed" color={theme.colors.primary} />
+                      <List.Icon icon="package-variant-closed" color={colors.primary} />
                     )
                   )}
-                  right={() => <IconButton icon="plus-circle-outline" iconColor={theme.colors.primary} />}
+                  right={() => <IconButton icon="plus-circle-outline" iconColor={colors.primary} />}
                   onPress={() => addToCart(item)}
-                  style={styles.listItem}
+                  style={[
+                    styles.listItem,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      borderWidth: isDarkMode ? 1 : 0,
+                    },
+                  ]}
                 />
               )}
             />
@@ -971,10 +1097,10 @@ Thank you for your business!`;
           animationType="slide"
           onRequestClose={() => setScannerVisible(false)}
         >
-          <View style={[styles.cameraContainer, { backgroundColor: theme.colors.background }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.colors.outlineVariant }]}>
-              <Text style={[styles.modalTitle, { color: theme.colors.onBackground }]}>Scan Item Barcode</Text>
-              <IconButton icon="close" iconColor={theme.colors.onBackground} onPress={() => setScannerVisible(false)} />
+          <View style={[styles.cameraContainer, { backgroundColor: colors.background }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: colors.border, paddingHorizontal: 16 }]}>
+              <Text style={[styles.modalTitle, { color: colors.text, fontSize: fs(20) }]}>Scan Item Barcode</Text>
+              <IconButton icon="close" iconColor={colors.text} onPress={() => setScannerVisible(false)} />
             </View>
             <CameraView
               style={styles.cameraView}
@@ -983,22 +1109,31 @@ Thank you for your business!`;
               }}
               onBarcodeScanned={handleBarcodeScanned}
             />
-            <Text style={[styles.cameraTip, { color: theme.colors.onBackground + 'b3' }]}>Align the product barcode within the camera view.</Text>
+            <Text style={[styles.cameraTip, { color: colors.secondaryText, fontSize: fs(14) }]}>
+              Align the product barcode within the camera view.
+            </Text>
           </View>
         </Modal>
 
         {/* DIALOG: Quick Customer Register */}
         <Portal>
-          <Dialog visible={newCustDialogVisible} onDismiss={() => setNewCustDialogVisible(false)}>
-            <Dialog.Title>Add Customer</Dialog.Title>
+          <Dialog
+            visible={newCustDialogVisible}
+            onDismiss={() => setNewCustDialogVisible(false)}
+            style={{ backgroundColor: colors.surface }}
+          >
+            <Dialog.Title style={{ color: colors.text }}>Add Customer</Dialog.Title>
             <Dialog.Content>
               <TextInput
                 label="Customer Name"
                 value={newCustName}
                 onChangeText={setNewCustName}
                 mode="outlined"
-                style={{ marginBottom: 12 }}
-                activeOutlineColor={theme.colors.primary}
+                textColor={colors.text}
+                placeholderTextColor={colors.placeholder}
+                style={{ marginBottom: 12, backgroundColor: colors.inputBackground }}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
               />
               <TextInput
                 label="Phone Number"
@@ -1006,12 +1141,16 @@ Thank you for your business!`;
                 onChangeText={setNewCustPhone}
                 keyboardType="phone-pad"
                 mode="outlined"
-                activeOutlineColor={theme.colors.primary}
+                textColor={colors.text}
+                placeholderTextColor={colors.placeholder}
+                style={{ backgroundColor: colors.inputBackground }}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
               />
             </Dialog.Content>
             <Dialog.Actions>
-              <Button onPress={() => setNewCustDialogVisible(false)}>Cancel</Button>
-              <Button onPress={handleQuickCustomerCreate}>Create & Select</Button>
+              <Button textColor={colors.secondaryText} onPress={() => setNewCustDialogVisible(false)}>Cancel</Button>
+              <Button textColor={colors.primary} onPress={handleQuickCustomerCreate}>Create & Select</Button>
             </Dialog.Actions>
           </Dialog>
 
@@ -1021,13 +1160,25 @@ Thank you for your business!`;
             animationType="slide"
             onRequestClose={() => setSuccessDialogVisible(false)}
           >
-            <View style={[styles.previewModalContainer, { backgroundColor: theme.colors.background }]}>
-              <View style={[styles.modalHeader, { borderBottomColor: theme.colors.outlineVariant }]}>
-                <Text style={[styles.modalTitle, { color: theme.colors.onBackground }]}>Bill Preview</Text>
-                <IconButton icon="close" iconColor={theme.colors.onBackground} onPress={() => setSuccessDialogVisible(false)} />
+            <View style={[styles.previewModalContainer, { backgroundColor: colors.background }]}>
+              <View
+                style={[
+                  styles.modalHeader,
+                  {
+                    borderBottomColor: colors.border,
+                    backgroundColor: isDarkMode ? colors.header : colors.surface,
+                    paddingHorizontal: 16,
+                    paddingTop: 10,
+                    marginBottom: 0,
+                  },
+                ]}
+              >
+                <Text style={[styles.modalTitle, { color: colors.text, fontSize: fs(20) }]}>Bill Preview</Text>
+                <IconButton icon="close" iconColor={colors.text} onPress={() => setSuccessDialogVisible(false)} />
               </View>
 
               <ScrollView contentContainerStyle={styles.receiptScrollContent}>
+                {/* Print/Capture Receipt Paper — intentionally kept with print colors */}
                 <View ref={receiptRef} collapsable={false} style={{ backgroundColor: '#ffffff', padding: 24, borderRadius: 4, borderWidth: 1, borderColor: '#ebdcd0' }}>
                   {/* Top Invoice Label */}
                   <Text style={{ textAlign: 'right', fontSize: 11, letterSpacing: 2, color: '#7a431d', fontWeight: 'bold', textTransform: 'uppercase', marginBottom: 12 }}>
@@ -1057,7 +1208,6 @@ Thank you for your business!`;
 
                   {/* Customer and Invoice Metadata Section */}
                   <View style={{ flexDirection: 'row', marginBottom: 25 }}>
-                    {/* Left: To Customer */}
                     <View style={{ flex: 1.0, paddingRight: 8 }}>
                       <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 4, fontWeight: 'bold' }}>To,</Text>
                       <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#0f172a' }}>{newInvoice?.customer_name}</Text>
@@ -1066,7 +1216,6 @@ Thank you for your business!`;
                       ) : null}
                     </View>
 
-                    {/* Right: Invoice Meta Details Table */}
                     <View style={{ flex: 1.4, borderLeftWidth: 1.5, borderColor: '#ebdcd0', paddingLeft: 12 }}>
                       <View style={{ flexDirection: 'row', paddingVertical: 3 }}>
                         <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', width: 70 }}>Invoice No</Text>
@@ -1116,7 +1265,6 @@ Thank you for your business!`;
 
                   {/* Footer / Summary Section */}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    {/* Left Column: Socials, GSTIN, and Footer Msg */}
                     <View style={{ flex: 1.1, paddingRight: 10 }}>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
                         {printLayout.contactNumber || user?.phone ? (
@@ -1145,7 +1293,6 @@ Thank you for your business!`;
                       ) : null}
                     </View>
 
-                    {/* Right Column: Totals Summary & Sign */}
                     <View style={{ flex: 0.9, alignItems: 'flex-end' }}>
                       <View style={{ width: '100%', maxWidth: 260 }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
@@ -1164,7 +1311,7 @@ Thank you for your business!`;
                             <Text style={{ fontSize: 13, color: '#0f172a', fontWeight: '500' }}>+₹{Number(newInvoice?.tax || 0).toFixed(2)}</Text>
                           </View>
                         ) : null}
-                        
+
                         <View style={{ borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#7a431d', paddingVertical: 6, marginVertical: 6, flexDirection: 'row', justifyContent: 'space-between' }}>
                           <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#7a431d' }}>TOTAL</Text>
                           <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#7a431d' }}>₹{Number(newInvoice?.total || 0).toFixed(2)}</Text>
@@ -1180,9 +1327,9 @@ Thank you for your business!`;
                     </View>
                   </View>
                 </View>
-            </ScrollView>
+              </ScrollView>
 
-              <View style={[styles.previewFooter, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant }]}>
+              <View style={[styles.previewFooter, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
                 <View style={styles.footerActionRow}>
                   <Button
                     mode="contained"
@@ -1196,7 +1343,8 @@ Thank you for your business!`;
                   </Button>
                   <Button
                     mode="contained"
-                    buttonColor={theme.colors.primary}
+                    buttonColor={colors.primary}
+                    textColor={colors.onPrimary}
                     onPress={handleSystemPrint}
                     style={[styles.footerActionBtn, { flex: 1 }]}
                     icon="printer"
@@ -1208,8 +1356,8 @@ Thank you for your business!`;
                 <Button
                   mode="outlined"
                   onPress={handleThermalPrint}
-                  style={{ borderColor: theme.colors.primary, marginTop: 10 }}
-                  textColor={theme.colors.primary}
+                  style={{ borderColor: colors.primary, marginTop: 10 }}
+                  textColor={colors.primary}
                   icon="receipt"
                 >
                   Print Thermal Receipt
@@ -1219,7 +1367,7 @@ Thank you for your business!`;
                   mode="text"
                   onPress={() => setSuccessDialogVisible(false)}
                   style={{ marginTop: 6 }}
-                  textColor={theme.colors.primary}
+                  textColor={colors.primary}
                 >
                   Done & Close
                 </Button>
@@ -1235,34 +1383,57 @@ Thank you for your business!`;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5fa',
-    padding: 16,
-    paddingTop: 50,
+    paddingHorizontal: 14,
+    paddingTop: 38,
+    paddingBottom: 8,
+  },
+  billingLayout: {
+    flex: 1,
+    minHeight: 0,
+  },
+  billingLayoutWide: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 16,
+  },
+  cartSection: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  wideLeftColumn: {
+    flex: 1.25,
+    marginBottom: 0,
+  },
+  wideRightColumn: {
+    flex: 0.95,
+    minWidth: 300,
+    maxWidth: 460,
+    alignSelf: 'flex-start',
   },
   customerCard: {
-    backgroundColor: '#fff',
     elevation: 2,
     borderRadius: 12,
-    marginBottom: 16,
+    marginBottom: 8,
   },
   customerContent: {
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 12,
   },
   customerHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   selectedCustomerBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
     borderRadius: 8,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
   },
   selectedCustomerDetails: {
     flex: 1,
@@ -1271,11 +1442,9 @@ const styles = StyleSheet.create({
   selectedCustName: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#0f172a',
   },
   selectedCustPhone: {
     fontSize: 12,
-    color: '#64748b',
     marginTop: 1,
   },
   customCustomerForm: {
@@ -1284,141 +1453,155 @@ const styles = StyleSheet.create({
   },
   customCustomerInput: {
     flex: 1,
-    backgroundColor: '#fff',
     height: 42,
     fontSize: 13,
   },
   custLabel: {
     fontSize: 12,
-    color: '#888',
-  },
-  custName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
-    marginTop: 2,
-  },
-  changeCustBtn: {
-    borderRadius: 8,
   },
   cartHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 6,
   },
   cartTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#444',
   },
   emptyCartContainer: {
     flex: 1,
+    minHeight: 0,
     justifyContent: 'center',
     alignItems: 'center',
   },
   emptyCartText: {
     fontSize: 14,
-    color: '#777',
     textAlign: 'center',
-    marginTop: 10,
+    marginTop: 8,
     paddingHorizontal: 30,
   },
-  cartList: {
+  cartListWrapper: {
     flex: 1,
-    backgroundColor: '#fff',
+    minHeight: 0,
     borderRadius: 12,
-    paddingHorizontal: 12,
     elevation: 1,
-    marginBottom: 12,
+    overflow: 'hidden',
   },
-  cartItemRow: {
+  cartListScroll: {
+    flex: 1,
+  },
+  cartListContent: {
+    padding: 8,
+  },
+  cartItemCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  cartItemInfo: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
   },
   itemName: {
     fontSize: 15,
-    fontWeight: '500',
-    color: '#333',
+    fontWeight: '600',
   },
   itemSub: {
     fontSize: 12,
-    color: '#777',
     marginTop: 2,
   },
   qtyContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e0e0e0',
     borderRadius: 8,
-    marginHorizontal: 8,
+    marginHorizontal: 4,
+    flexShrink: 0,
   },
   qtyBtn: {
     margin: 0,
+    width: 28,
+    height: 28,
   },
   qtyText: {
     fontSize: 14,
     fontWeight: 'bold',
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
+    minWidth: 22,
+    textAlign: 'center',
+  },
+  cartItemRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginLeft: 6,
+    flexShrink: 0,
   },
   itemTotal: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: 'bold',
-    color: '#333',
-    width: 70,
+    minWidth: 56,
+    maxWidth: 82,
     textAlign: 'right',
   },
+  deleteItemBtn: {
+    margin: 0,
+    marginLeft: 2,
+    width: 28,
+    height: 28,
+  },
   footerCard: {
-    backgroundColor: '#fff',
     elevation: 4,
     borderRadius: 16,
+    flexShrink: 0,
+    zIndex: 2,
   },
   footerContent: {
     paddingVertical: 8,
+    paddingHorizontal: 12,
   },
   inputRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   calcInput: {
     marginHorizontal: 2,
-    backgroundColor: '#fff',
+    height: 40,
   },
   taxSelectorRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 4,
+    marginVertical: 3,
   },
   taxLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 'bold',
-    color: '#666',
-    width: 70,
+    width: 60,
   },
   taxOptions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    flex: 1,
   },
   taxChip: {
     marginHorizontal: 2,
-    backgroundColor: '#f0f0f8',
-    height: 32,
-  },
-  selectedChip: {
-    backgroundColor: '#5a4bda',
+    height: 30,
   },
   paymentContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 4,
+    marginVertical: 3,
   },
   payLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 'bold',
-    color: '#666',
-    width: 70,
+    width: 60,
   },
   payOptionRow: {
     flex: 1,
@@ -1427,9 +1610,8 @@ const styles = StyleSheet.create({
   },
   payChip: {
     marginHorizontal: 2,
-    marginVertical: 2,
-    backgroundColor: '#f0f0f8',
-    height: 32,
+    marginVertical: 1,
+    height: 30,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -1438,42 +1620,31 @@ const styles = StyleSheet.create({
   },
   summaryLabel: {
     fontSize: 13,
-    color: '#777',
   },
   summaryVal: {
     fontSize: 13,
-    color: '#333',
     fontWeight: '500',
   },
   taxBreakoutLabel: {
     fontSize: 12,
-    color: '#999',
   },
   taxBreakoutVal: {
     fontSize: 12,
-    color: '#888',
   },
   grandLabel: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#5a4bda',
   },
   grandVal: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#5a4bda',
   },
   checkoutBtn: {
     marginTop: 8,
     borderRadius: 8,
   },
-  actionBtn: {
-    borderRadius: 8,
-    width: '100%',
-  },
   modalContainer: {
     flex: 1,
-    backgroundColor: '#fff',
     padding: 16,
     paddingTop: 40,
   },
@@ -1481,12 +1652,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderBottomWidth: 1,
+    paddingBottom: 8,
     marginBottom: 16,
   },
   modalTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
   },
   modalActionRow: {
     flexDirection: 'row',
@@ -1494,11 +1666,9 @@ const styles = StyleSheet.create({
   },
   searchBar: {
     marginBottom: 16,
-    backgroundColor: '#fff',
   },
   cameraContainer: {
     flex: 1,
-    backgroundColor: '#000',
     paddingTop: 40,
   },
   cameraView: {
@@ -1506,7 +1676,6 @@ const styles = StyleSheet.create({
     marginVertical: 20,
   },
   cameraTip: {
-    color: '#fff',
     textAlign: 'center',
     fontSize: 14,
     marginBottom: 30,
@@ -1534,137 +1703,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   listItem: {
-    backgroundColor: '#fff',
     borderRadius: 12,
     marginVertical: 4,
     elevation: 1,
-    shadowColor: '#0f172a',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
     shadowRadius: 4,
   },
   previewModalContainer: {
     flex: 1,
-    backgroundColor: '#f1f5f9',
     paddingTop: 10,
   },
   receiptScrollContent: {
     padding: 16,
   },
-  receiptCard: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    elevation: 3,
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  receiptShopName: {
-    fontSize: 22,
-    fontWeight: '800',
-    textAlign: 'center',
-    color: '#7a431d',
-    letterSpacing: 1,
-  },
-  receiptShopSub: {
-    fontSize: 12,
-    textAlign: 'center',
-    color: '#64748b',
-    marginTop: 4,
-    fontWeight: '500',
-    textTransform: 'uppercase',
-  },
-  dashedDivider: {
-    borderStyle: 'dashed',
-    borderWidth: 1,
-    borderRadius: 1,
-    borderColor: '#cbd5e1',
-    marginVertical: 14,
-    height: 0,
-  },
-  receiptMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: 4,
-  },
-  receiptMetaLabel: {
-    fontSize: 11,
-    color: '#94a3b8',
-    fontWeight: 'bold',
-    textTransform: 'uppercase',
-  },
-  receiptMetaVal: {
-    fontSize: 13,
-    color: '#334155',
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  receiptSectionTitle: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#7a431d',
-    marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  receiptItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginVertical: 6,
-  },
-  receiptItemName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1e293b',
-  },
-  receiptItemDetail: {
-    fontSize: 12,
-    color: '#64748b',
-  },
-  receiptItemTotal: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#1e293b',
-  },
-  receiptTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: 3,
-  },
-  receiptTotalLabel: {
-    fontSize: 13,
-    color: '#64748b',
-  },
-  receiptTotalVal: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  receiptGrandRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  receiptGrandLabel: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#5a4bda',
-  },
-  receiptGrandVal: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#5a4bda',
-  },
   previewFooter: {
-    backgroundColor: '#fff',
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
     elevation: 8,
   },
   footerActionRow: {

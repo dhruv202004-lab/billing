@@ -2,6 +2,7 @@ import React, { useState, useContext } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { TextInput, Button, Text, Card, Chip } from 'react-native-paper';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 
 const CATEGORIES = ['Retail', 'Clothing', 'Grocery', 'Restaurant', 'Electronics', 'Other'];
 
@@ -12,11 +13,12 @@ export default function RegisterScreen({ navigation }) {
   const [shopName, setShopName] = useState('');
   const [shopCategory, setShopCategory] = useState('Retail');
   const [phone, setPhone] = useState('');
-  
+
   const [loadingState, setLoadingState] = useState(false);
   const [error, setError] = useState('');
 
   const { register } = useContext(AuthContext);
+  const { colors, isDarkMode, fs } = useContext(ThemeContext);
 
   const handleRegister = async () => {
     if (!ownerName || !email || !password || !shopName || !phone) {
@@ -47,25 +49,39 @@ export default function RegisterScreen({ navigation }) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
     >
       <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Text style={styles.brandText}>Create Shop Account</Text>
-          <Text style={styles.subtitleText}>Set up your profile and start billing off-grid</Text>
+          <Text style={[styles.brandText, { color: colors.primary, fontSize: fs(28) }]}>Create Shop Account</Text>
+          <Text style={[styles.subtitleText, { color: colors.secondaryText, fontSize: fs(14) }]}>
+            Set up your profile and start billing off-grid
+          </Text>
         </View>
 
-        <Card style={styles.card}>
+        <Card
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: isDarkMode ? 1 : 0,
+            },
+          ]}
+        >
           <Card.Content>
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {error ? <Text style={[styles.errorText, { color: colors.error, fontSize: fs(14) }]}>{error}</Text> : null}
 
             <TextInput
               label="Owner Name"
               value={ownerName}
               onChangeText={(text) => { setOwnerName(text); setError(''); }}
               mode="outlined"
-              style={styles.input}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.input, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
 
             <TextInput
@@ -75,8 +91,11 @@ export default function RegisterScreen({ navigation }) {
               mode="outlined"
               keyboardType="email-address"
               autoCapitalize="none"
-              style={styles.input}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.input, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
 
             <TextInput
@@ -85,8 +104,11 @@ export default function RegisterScreen({ navigation }) {
               onChangeText={(text) => { setPassword(text); setError(''); }}
               mode="outlined"
               secureTextEntry
-              style={styles.input}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.input, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
 
             <TextInput
@@ -94,8 +116,11 @@ export default function RegisterScreen({ navigation }) {
               value={shopName}
               onChangeText={(text) => { setShopName(text); setError(''); }}
               mode="outlined"
-              style={styles.input}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.input, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
 
             <TextInput
@@ -104,25 +129,41 @@ export default function RegisterScreen({ navigation }) {
               onChangeText={(text) => { setPhone(text); setError(''); }}
               mode="outlined"
               keyboardType="phone-pad"
-              style={styles.input}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.input, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
 
-            <Text style={styles.sectionLabel}>Shop Category</Text>
+            <Text style={[styles.sectionLabel, { color: colors.text, fontSize: fs(14) }]}>Shop Category</Text>
             <View style={styles.chipContainer}>
-              {CATEGORIES.map((cat) => (
-                <Chip
-                  key={cat}
-                  selected={shopCategory === cat}
-                  onPress={() => setShopCategory(cat)}
-                  style={[styles.chip, shopCategory === cat ? styles.selectedChip : null]}
-                  textStyle={{ color: shopCategory === cat ? '#fff' : '#5a4bda', fontWeight: '600' }}
-                  selectedColor={shopCategory === cat ? '#fff' : '#5a4bda'}
-                  showSelectedOverlay={false}
-                >
-                  {cat}
-                </Chip>
-              ))}
+              {CATEGORIES.map((cat) => {
+                const isSelected = shopCategory === cat;
+                return (
+                  <Chip
+                    key={cat}
+                    selected={isSelected}
+                    onPress={() => setShopCategory(cat)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: isSelected ? colors.primary : colors.inputBackground,
+                        borderColor: isSelected ? colors.primary : colors.border,
+                        borderWidth: 1,
+                      },
+                    ]}
+                    textStyle={{
+                      color: isSelected ? colors.onPrimary : colors.text,
+                      fontWeight: '600',
+                    }}
+                    selectedColor={isSelected ? colors.onPrimary : colors.text}
+                    showSelectedOverlay={false}
+                  >
+                    {cat}
+                  </Chip>
+                );
+              })}
             </View>
 
             <Button
@@ -131,16 +172,17 @@ export default function RegisterScreen({ navigation }) {
               loading={loadingState}
               disabled={loadingState}
               style={styles.button}
-              buttonColor="#5a4bda"
-              labelStyle={styles.buttonLabel}
+              buttonColor={colors.primary}
+              textColor={colors.onPrimary}
+              labelStyle={[styles.buttonLabel, { fontSize: fs(16) }]}
             >
               Register Shop
             </Button>
 
             <View style={styles.footer}>
-              <Text style={styles.footerText}>Already have an account? </Text>
+              <Text style={[styles.footerText, { color: colors.secondaryText, fontSize: fs(14) }]}>Already have an account? </Text>
               <Text
-                style={styles.linkText}
+                style={[styles.linkText, { color: colors.primary, fontSize: fs(14) }]}
                 onPress={() => navigation.navigate('Login')}
               >
                 Login
@@ -156,7 +198,6 @@ export default function RegisterScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5fa',
   },
   scrollContainer: {
     flexGrow: 1,
@@ -172,28 +213,23 @@ const styles = StyleSheet.create({
   brandText: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#5a4bda',
     letterSpacing: 0.5,
   },
   subtitleText: {
     fontSize: 14,
-    color: '#666',
     textAlign: 'center',
     marginTop: 6,
   },
   card: {
     elevation: 4,
     borderRadius: 16,
-    backgroundColor: '#fff',
   },
   input: {
     marginBottom: 14,
-    backgroundColor: '#fff',
   },
   sectionLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#555',
     marginTop: 4,
     marginBottom: 8,
   },
@@ -204,10 +240,6 @@ const styles = StyleSheet.create({
   },
   chip: {
     margin: 4,
-    backgroundColor: '#eaeaf5',
-  },
-  selectedChip: {
-    backgroundColor: '#5a4bda',
   },
   button: {
     marginTop: 10,
@@ -219,7 +251,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   errorText: {
-    color: '#d32f2f',
     marginBottom: 16,
     textAlign: 'center',
     fontWeight: '500',
@@ -229,11 +260,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 20,
   },
-  footerText: {
-    color: '#666',
-  },
+  footerText: {},
   linkText: {
-    color: '#5a4bda',
     fontWeight: 'bold',
   },
 });

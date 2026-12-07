@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { View, StyleSheet, ScrollView, Alert, Switch, TouchableOpacity, Image } from 'react-native';
-import { Text, Button, Card, Divider, Portal, Dialog, TextInput, List, SegmentedButtons, Checkbox, useTheme } from 'react-native-paper';
+import { View, StyleSheet, ScrollView, Alert, Switch, Image } from 'react-native';
+import { Text, Button, Card, Divider, Portal, Dialog, TextInput, List, SegmentedButtons, Checkbox } from 'react-native-paper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation } from '@react-navigation/native';
@@ -12,8 +12,7 @@ import { dbService } from '../services/dbService';
 export default function SyncScreen() {
   const navigation = useNavigation();
   const { user, logout, updateUser } = useContext(AuthContext);
-  const { isDarkMode, toggleDarkMode, themeColor, changeThemeColor } = useContext(ThemeContext);
-  const theme = useTheme();
+  const { isDarkMode, toggleDarkMode, themeColor, changeThemeColor, fontSize, changeFontSize, colors, fs } = useContext(ThemeContext);
 
   // 1. Profile States & Modal Form
   const [profileDialogVisible, setProfileDialogVisible] = useState(false);
@@ -64,11 +63,10 @@ export default function SyncScreen() {
   // 5. Data Management Toggles
   const [autoSync, setAutoSync] = useState(true);
 
-  // 6. Appearance States
-  const [fontSize, setFontSize] = useState('Medium');
+  // 6. Appearance States managed by ThemeContext
 
   // 7. General Interactive Dialogs
-  const [activeDialog, setActiveDialog] = useState(null); // 'barcode' | 'discount' | 'return_refund' | 'report_view' | 'login_history' | 'session_mgr' | 'backup_restore'
+  const [activeDialog, setActiveDialog] = useState(null);
   const [dialogTitle, setDialogTitle] = useState('');
   const [dialogContent, setDialogContent] = useState('');
   const [reportName, setReportName] = useState('Sales Report');
@@ -95,9 +93,6 @@ export default function SyncScreen() {
 
         const savedAutoSync = await syncService.getAutoSyncEnabled();
         setAutoSync(savedAutoSync);
-
-        const savedFontSize = await AsyncStorage.getItem('settings_font_size');
-        if (savedFontSize) setFontSize(savedFontSize);
 
         const savedGstin = await AsyncStorage.getItem('settings_gstin');
         if (savedGstin) setGstin(savedGstin);
@@ -393,59 +388,91 @@ export default function SyncScreen() {
   const salesCustomers = Object.entries(salesDashboard.customers).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const salesBarMax = Math.max(1, ...salesCategories.map(([, value]) => value));
 
+  const accordionTheme = {
+    colors: {
+      onSurface: colors.text,
+      onSurfaceVariant: colors.secondaryText,
+      background: colors.surface,
+    },
+  };
+
+  const accordionChildStyle = [
+    styles.accordionChild,
+    {
+      backgroundColor: isDarkMode ? colors.header : '#f8fafc',
+      borderTopColor: colors.border,
+    },
+  ];
+
+  const segmentedTheme = {
+    colors: {
+      secondaryContainer: colors.selectedBackground,
+      onSecondaryContainer: colors.primary,
+      outline: colors.border,
+      onSurface: colors.text,
+    },
+  };
+
+  const dialogInputStyle = { marginBottom: 10, backgroundColor: colors.inputBackground };
+
   return (
     <Portal.Host>
-      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.colors.onBackground }]}>Settings Control Panel</Text>
-          <Text style={[styles.subtitle, { color: theme.colors.onBackground + '99' }]}>Configure profile, layouts, taxes, security, and appearance</Text>
+          <Text style={[styles.title, { color: colors.text, fontSize: fs(24) }]}>Settings Control Panel</Text>
+          <Text style={[styles.subtitle, { color: colors.secondaryText, fontSize: fs(12) }]}>
+            Configure profile, layouts, taxes, security, and appearance
+          </Text>
         </View>
 
-        <Card style={[styles.mainCard, { backgroundColor: theme.colors.surface }]}>
+        <Card style={[styles.mainCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Card.Content style={{ padding: 0 }}>
-            
+
             {/* SECTION 1: PROFILE ACCORDION */}
             <List.Accordion
               title="1. Profile Settings"
-              left={props => <List.Icon {...props} icon="account" color={theme.colors.primary} />}
-              titleStyle={[styles.accordionTitle, { color: theme.colors.onSurface }]}
+              left={props => <List.Icon {...props} icon="account" color={colors.primary} />}
+              titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
+              style={{ backgroundColor: colors.surface }}
+              theme={accordionTheme}
             >
-              <View style={[styles.accordionChild, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <View style={accordionChildStyle}>
                 <View style={styles.row}>
-                  <Text style={[styles.label, { color: theme.colors.onSurface + '99' }]}>Shop Name:</Text>
-                  <Text style={[styles.value, { color: theme.colors.onSurface }]}>{user?.shopName}</Text>
+                  <Text style={[styles.label, { color: colors.secondaryText, fontSize: fs(13) }]}>Shop Name:</Text>
+                  <Text style={[styles.value, { color: colors.text, fontSize: fs(13) }]}>{user?.shopName}</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={[styles.label, { color: theme.colors.onSurface + '99' }]}>Category:</Text>
-                  <Text style={[styles.value, { color: theme.colors.onSurface }]}>{user?.shopCategory || 'Electronics'}</Text>
+                  <Text style={[styles.label, { color: colors.secondaryText, fontSize: fs(13) }]}>Category:</Text>
+                  <Text style={[styles.value, { color: colors.text, fontSize: fs(13) }]}>{user?.shopCategory || 'Electronics'}</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={[styles.label, { color: theme.colors.onSurface + '99' }]}>Owner Name:</Text>
-                  <Text style={[styles.value, { color: theme.colors.onSurface }]}>{user?.ownerName}</Text>
+                  <Text style={[styles.label, { color: colors.secondaryText, fontSize: fs(13) }]}>Owner Name:</Text>
+                  <Text style={[styles.value, { color: colors.text, fontSize: fs(13) }]}>{user?.ownerName}</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={[styles.label, { color: theme.colors.onSurface + '99' }]}>Phone:</Text>
-                  <Text style={[styles.value, { color: theme.colors.onSurface }]}>{user?.phone}</Text>
+                  <Text style={[styles.label, { color: colors.secondaryText, fontSize: fs(13) }]}>Phone:</Text>
+                  <Text style={[styles.value, { color: colors.text, fontSize: fs(13) }]}>{user?.phone}</Text>
                 </View>
                 <View style={styles.row}>
-                  <Text style={[styles.label, { color: theme.colors.onSurface + '99' }]}>Email:</Text>
-                  <Text style={[styles.value, { color: theme.colors.onSurface }]}>{user?.email}</Text>
+                  <Text style={[styles.label, { color: colors.secondaryText, fontSize: fs(13) }]}>Email:</Text>
+                  <Text style={[styles.value, { color: colors.text, fontSize: fs(13) }]}>{user?.email}</Text>
                 </View>
 
                 <View style={{ flexDirection: 'row', marginTop: 12 }}>
-                  <Button 
-                    mode="contained" 
-                    buttonColor={theme.colors.primary}
+                  <Button
+                    mode="contained"
+                    buttonColor={colors.primary}
+                    textColor={colors.onPrimary}
                     onPress={() => setProfileDialogVisible(true)}
                     style={{ flex: 1, marginRight: 8, borderRadius: 8 }}
                     icon="pencil"
                   >
                     Edit Profile
                   </Button>
-                  <Button 
-                    mode="outlined" 
-                    textColor={theme.colors.primary}
-                    style={{ flex: 1, borderColor: theme.colors.primary, borderRadius: 8 }}
+                  <Button
+                    mode="outlined"
+                    textColor={colors.primary}
+                    style={{ flex: 1, borderColor: colors.primary, borderRadius: 8 }}
                     onPress={() => setPasswordDialogVisible(true)}
                     icon="lock-reset"
                   >
@@ -455,53 +482,57 @@ export default function SyncScreen() {
               </View>
             </List.Accordion>
 
-            <Divider />
+            <Divider style={{ backgroundColor: colors.border }} />
 
             {/* SECTION 2: BUSINESS SETTINGS */}
             <List.Accordion
               title="2. Business Settings"
-              left={props => <List.Icon {...props} icon="briefcase" color={theme.colors.primary} />}
-              titleStyle={[styles.accordionTitle, { color: theme.colors.onSurface }]}
+              left={props => <List.Icon {...props} icon="briefcase" color={colors.primary} />}
+              titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
+              style={{ backgroundColor: colors.surface }}
+              theme={accordionTheme}
             >
-              <View style={[styles.accordionChild, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <View style={accordionChildStyle}>
                 <List.Item
                   title="Business Details"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description={`GSTIN: ${gstin} | State: ${businessState}`}
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
-                  left={props => <List.Icon {...props} icon="office-building" color={theme.colors.primary} />}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+                  left={props => <List.Icon {...props} icon="office-building" color={colors.primary} />}
                   onPress={() => setBusinessDetailsDialogVisible(true)}
                 />
                 <List.Item
                   title="GST & Tax Settings"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description={`Std: ${standardTaxRate}% | Ess: ${essentialTaxRate}% | Lux: ${luxuryTaxRate}%`}
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
-                  left={props => <List.Icon {...props} icon="percent" color={theme.colors.primary} />}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+                  left={props => <List.Icon {...props} icon="percent" color={colors.primary} />}
                   onPress={() => setGstTaxDialogVisible(true)}
                 />
                 <List.Item
                   title="Purchase Inventory"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description="Manage stock, product costs, and inventory"
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
-                  left={props => <List.Icon {...props} icon="package-variant-closed" color={theme.colors.primary} />}
-                  right={props => <List.Icon {...props} icon="chevron-right" color={theme.colors.onSurfaceVariant} />}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+                  left={props => <List.Icon {...props} icon="package-variant-closed" color={colors.primary} />}
+                  right={props => <List.Icon {...props} icon="chevron-right" color={colors.secondaryText} />}
                   onPress={() => navigation.navigate('PurchaseInventory')}
                 />
               </View>
             </List.Accordion>
 
-            <Divider />
+            <Divider style={{ backgroundColor: colors.border }} />
 
             {/* SECTION 3: BILLING SETTINGS */}
             <List.Accordion
               title="3. Billing & Print Layout"
-              left={props => <List.Icon {...props} icon="printer" color={theme.colors.primary} />}
-              titleStyle={[styles.accordionTitle, { color: theme.colors.onSurface }]}
+              left={props => <List.Icon {...props} icon="printer" color={colors.primary} />}
+              titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
+              style={{ backgroundColor: colors.surface }}
+              theme={accordionTheme}
             >
-              <View style={[styles.accordionChild, { backgroundColor: theme.colors.surfaceVariant }]}>
-                <Text style={[styles.subLabel, { color: theme.colors.onSurface + '99' }]}>Receipt Paper Size</Text>
+              <View style={accordionChildStyle}>
+                <Text style={[styles.subLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Receipt Paper Size</Text>
                 <SegmentedButtons
                   value={receiptSize}
                   onValueChange={(val) => {
@@ -513,114 +544,119 @@ export default function SyncScreen() {
                     { value: '80mm', label: '80mm' },
                     { value: 'A4', label: 'A4' },
                   ]}
+                  theme={segmentedTheme}
                   style={{ marginBottom: 12 }}
                 />
 
                 <View style={styles.switchRow}>
-                  <Text style={[styles.switchLabel, { color: theme.colors.onSurface }]}>Auto Print after checkout</Text>
+                  <Text style={[styles.switchLabel, { color: colors.text, fontSize: fs(14) }]}>Auto Print after checkout</Text>
                   <Switch
                     value={autoPrint}
                     onValueChange={(val) => {
                       setAutoPrint(val);
                       saveSetting('settings_auto_print', val);
                     }}
-                    thumbColor={autoPrint ? theme.colors.primary : '#f4f3f4'}
-                    trackColor={{ false: '#767577', true: '#cbbff8' }}
+                    thumbColor={autoPrint ? colors.primary : colors.switchThumbFalse}
+                    trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
                   />
                 </View>
 
                 <View style={styles.switchRow}>
-                  <Text style={[styles.switchLabel, { color: theme.colors.onSurface }]}>Embed dynamic UPI QR code on Bill</Text>
+                  <Text style={[styles.switchLabel, { color: colors.text, fontSize: fs(14) }]}>Embed dynamic UPI QR code on Bill</Text>
                   <Switch
                     value={qrCodeOnBill}
                     onValueChange={(val) => {
                       setQrCodeOnBill(val);
                       saveSetting('settings_qr_code', val);
                     }}
-                    thumbColor={qrCodeOnBill ? theme.colors.primary : '#f4f3f4'}
-                    trackColor={{ false: '#767577', true: '#cbbff8' }}
+                    thumbColor={qrCodeOnBill ? colors.primary : colors.switchThumbFalse}
+                    trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
                   />
                 </View>
 
-                <Divider style={{ marginVertical: 8 }} />
+                <Divider style={{ marginVertical: 8, backgroundColor: colors.border }} />
 
                 <List.Item
                   title="Discount settings"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description="Enable custom margins and loyalty offsets"
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                   onPress={() => showGeneralDialog('discount', 'Discount Options', 'Set default global discount parameters and maximum threshold discount rate percentages (e.g. Max: 30%).')}
                 />
                 <List.Item
                   title="Barcode settings"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description="Customize scan prefixes and autofocus bounds"
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                   onPress={() => showGeneralDialog('barcode', 'Barcode Config', 'Integrate hardware scanner prefixes or utilize camera overlay scanner for product searches.')}
                 />
                 <List.Item
                   title="Return & Refund Settings"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description="Validate refund rules and return margins"
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                   onPress={() => showGeneralDialog('return_refund', 'Return & Refund Policies', 'Enable invoice returns up to 14 days post-generation. Refunds credit back to customer ledger balances.')}
                 />
                 <List.Item
                   title="Bill Print Layout Details"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description="Customize header subtitle, address, GSTIN, and footer message"
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
-                  left={props => <List.Icon {...props} icon="file-document-edit-outline" color={theme.colors.primary} />}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+                  left={props => <List.Icon {...props} icon="file-document-edit-outline" color={colors.primary} />}
                   onPress={() => setPrintLayoutDialogVisible(true)}
                 />
               </View>
             </List.Accordion>
 
-            <Divider />
+            <Divider style={{ backgroundColor: colors.border }} />
 
             {/* SECTION 4: REPORTS */}
             <List.Accordion
               title="4. Analytical Reports"
-              left={props => <List.Icon {...props} icon="file-chart" color={theme.colors.primary} />}
-              titleStyle={[styles.accordionTitle, { color: theme.colors.onSurface }]}
+              left={props => <List.Icon {...props} icon="file-chart" color={colors.primary} />}
+              titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
+              style={{ backgroundColor: colors.surface }}
+              theme={accordionTheme}
             >
-              <View style={[styles.accordionChild, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <View style={accordionChildStyle}>
                 <List.Item
                   title="Reports And Analytis"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description="Open the latest live Reports & Analytics dashboard"
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
-                  left={props => <List.Icon {...props} icon="chart-box" color={theme.colors.primary} />}
-                  right={props => <List.Icon {...props} icon="chevron-right" color={theme.colors.onSurfaceVariant} />}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+                  left={props => <List.Icon {...props} icon="chart-box" color={colors.primary} />}
+                  right={props => <List.Icon {...props} icon="chevron-right" color={colors.secondaryText} />}
                   onPress={() => navigation.navigate('Analytics')}
                 />
               </View>
             </List.Accordion>
 
-            <Divider />
+            <Divider style={{ backgroundColor: colors.border }} />
 
             {/* SECTION 5: SECURITY */}
             <List.Accordion
               title="5. Security Settings"
-              left={props => <List.Icon {...props} icon="shield-check" color={theme.colors.primary} />}
-              titleStyle={[styles.accordionTitle, { color: theme.colors.onSurface }]}
+              left={props => <List.Icon {...props} icon="shield-check" color={colors.primary} />}
+              titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
+              style={{ backgroundColor: colors.surface }}
+              theme={accordionTheme}
             >
-              <View style={[styles.accordionChild, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <View style={accordionChildStyle}>
                 <View style={styles.switchRow}>
-                  <Text style={[styles.switchLabel, { color: theme.colors.onSurface }]}>Enable Two-Factor Auth (2FA)</Text>
+                  <Text style={[styles.switchLabel, { color: colors.text, fontSize: fs(14) }]}>Enable Two-Factor Auth (2FA)</Text>
                   <Switch
                     value={twoFactorAuth}
                     onValueChange={setTwoFactorAuth}
-                    thumbColor={twoFactorAuth ? theme.colors.primary : '#f4f3f4'}
-                    trackColor={{ false: '#767577', true: '#cbbff8' }}
+                    thumbColor={twoFactorAuth ? colors.primary : colors.switchThumbFalse}
+                    trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
                   />
                 </View>
 
                 <List.Item
                   title="Login History"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description="View recent login logs and IPs"
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                   onPress={() => showGeneralDialog(
                     'login_history',
                     'Active Logins Log',
@@ -629,9 +665,9 @@ export default function SyncScreen() {
                 />
                 <List.Item
                   title="Active Session & Device management"
-                  titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                   description="Verify active login scopes and remove devices"
-                  descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                   onPress={() => showGeneralDialog(
                     'session_mgr',
                     'Active Device Control',
@@ -641,17 +677,19 @@ export default function SyncScreen() {
               </View>
             </List.Accordion>
 
-            <Divider />
+            <Divider style={{ backgroundColor: colors.border }} />
 
             {/* SECTION 6: DATA MANAGEMENT */}
             <List.Accordion
               title="6. Data Management"
-              left={props => <List.Icon {...props} icon="database" color={theme.colors.primary} />}
-              titleStyle={[styles.accordionTitle, { color: theme.colors.onSurface }]}
+              left={props => <List.Icon {...props} icon="database" color={colors.primary} />}
+              titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
+              style={{ backgroundColor: colors.surface }}
+              theme={accordionTheme}
             >
-              <View style={[styles.accordionChild, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <View style={accordionChildStyle}>
                 <View style={styles.switchRow}>
-                  <Text style={[styles.switchLabel, { color: theme.colors.onSurface }]}>Background Auto-Sync (Recommended)</Text>
+                  <Text style={[styles.switchLabel, { color: colors.text, fontSize: fs(14) }]}>Background Auto-Sync (Recommended)</Text>
                   <Switch
                     value={autoSync}
                     onValueChange={(val) => {
@@ -661,25 +699,26 @@ export default function SyncScreen() {
                         syncService.syncIfEnabled(user.id).catch((err) => console.log('Immediate auto sync failed:', err));
                       }
                     }}
-                    thumbColor={autoSync ? theme.colors.primary : '#f4f3f4'}
-                    trackColor={{ false: '#767577', true: '#cbbff8' }}
+                    thumbColor={autoSync ? colors.primary : colors.switchThumbFalse}
+                    trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
                   />
                 </View>
 
                 <View style={{ flexDirection: 'row', marginTop: 8 }}>
-                  <Button 
-                    mode="contained" 
-                    buttonColor={theme.colors.primary}
+                  <Button
+                    mode="contained"
+                    buttonColor={colors.primary}
+                    textColor={colors.onPrimary}
                     onPress={triggerBackup}
                     style={{ flex: 1, marginRight: 8, borderRadius: 8 }}
                     icon="cloud-upload"
                   >
                     Backup Data
                   </Button>
-                  <Button 
-                    mode="outlined" 
-                    textColor={theme.colors.primary}
-                    style={{ flex: 1, borderColor: theme.colors.primary, borderRadius: 8 }}
+                  <Button
+                    mode="outlined"
+                    textColor={colors.primary}
+                    style={{ flex: 1, borderColor: colors.primary, borderRadius: 8 }}
                     onPress={triggerRestore}
                     icon="cloud-download"
                   >
@@ -687,21 +726,21 @@ export default function SyncScreen() {
                   </Button>
                 </View>
 
-                <Divider style={{ marginVertical: 12 }} />
+                <Divider style={{ marginVertical: 12, backgroundColor: colors.border }} />
 
                 <View style={{ flexDirection: 'row' }}>
-                  <Button 
-                    mode="text" 
-                    textColor={theme.colors.primary}
+                  <Button
+                    mode="text"
+                    textColor={colors.primary}
                     style={{ flex: 1 }}
                     icon="export"
                     onPress={() => Alert.alert('CSV Exported', 'Products and invoices lists exported in CSV format to your downloads directory.')}
                   >
                     Export
                   </Button>
-                  <Button 
-                    mode="text" 
-                    textColor={theme.colors.primary}
+                  <Button
+                    mode="text"
+                    textColor={colors.primary}
                     style={{ flex: 1 }}
                     icon="import"
                     onPress={() => Alert.alert('CSV Import Ready', 'Please select a products CSV to populate inventory.')}
@@ -712,49 +751,50 @@ export default function SyncScreen() {
               </View>
             </List.Accordion>
 
-            <Divider />
+            <Divider style={{ backgroundColor: colors.border }} />
 
             {/* SECTION 7: APPEARANCE */}
             <List.Accordion
               title="7. Interface Appearance"
-              left={props => <List.Icon {...props} icon="palette" color={theme.colors.primary} />}
-              titleStyle={[styles.accordionTitle, { color: theme.colors.onSurface }]}
+              left={props => <List.Icon {...props} icon="palette" color={colors.primary} />}
+              titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
+              style={{ backgroundColor: colors.surface }}
+              theme={accordionTheme}
             >
-              <View style={[styles.accordionChild, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <View style={accordionChildStyle}>
                 <View style={styles.switchRow}>
-                  <Text style={[styles.switchLabel, { color: theme.colors.onSurface }]}>Enable Dark Mode UI theme</Text>
+                  <Text style={[styles.switchLabel, { color: colors.text, fontSize: fs(14) }]}>Enable Dark Mode UI theme</Text>
                   <Switch
                     value={isDarkMode}
-                    onValueChange={toggleDarkMode}
-                    thumbColor={isDarkMode ? theme.colors.primary : '#f4f3f4'}
-                    trackColor={{ false: '#767577', true: '#cbbff8' }}
+                    onValueChange={() => toggleDarkMode()}
+                    thumbColor={isDarkMode ? colors.primary : colors.switchThumbFalse}
+                    trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
                   />
                 </View>
 
-                <Text style={[styles.subLabel, { color: theme.colors.onSurface + '99' }]}>UI Highlight Color Scheme</Text>
+                <Text style={[styles.subLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>UI Highlight Color Scheme</Text>
                 <SegmentedButtons
                   value={themeColor}
                   onValueChange={changeThemeColor}
                   buttons={[
-                    { value: 'Default', label: 'Purple' },
+                    { value: 'Default', label: isDarkMode ? 'Neon' : 'Purple' },
                     { value: 'Indigo', label: 'Indigo' },
                     { value: 'Teal', label: 'Teal' },
                   ]}
+                  theme={segmentedTheme}
                   style={{ marginBottom: 12 }}
                 />
 
-                <Text style={[styles.subLabel, { color: theme.colors.onSurface + '99' }]}>Display Font Scaling</Text>
+                <Text style={[styles.subLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Display Font Scaling</Text>
                 <SegmentedButtons
                   value={fontSize}
-                  onValueChange={(val) => {
-                    setFontSize(val);
-                    saveSetting('settings_font_size', val);
-                  }}
+                  onValueChange={changeFontSize}
                   buttons={[
                     { value: 'Small', label: 'Small' },
                     { value: 'Medium', label: 'Medium' },
                     { value: 'Large', label: 'Large' },
                   ]}
+                  theme={segmentedTheme}
                 />
               </View>
             </List.Accordion>
@@ -765,11 +805,11 @@ export default function SyncScreen() {
         {/* LOGOUT BUTTON FOOTER */}
         <Button
           mode="contained"
-          buttonColor="#ef4444"
+          buttonColor={colors.error}
           onPress={logout}
           style={styles.logoutBtn}
           icon="logout"
-          textColor="#fff"
+          textColor={isDarkMode ? '#0B0F14' : '#FFFFFF'}
         >
           Logout of Account
         </Button>
@@ -777,40 +817,56 @@ export default function SyncScreen() {
 
       {/* DIALOG: Edit Profile Form */}
       <Portal>
-        <Dialog visible={profileDialogVisible} onDismiss={() => setProfileDialogVisible(false)}>
-          <Dialog.Title>Edit Profile Details</Dialog.Title>
+        <Dialog
+          visible={profileDialogVisible}
+          onDismiss={() => setProfileDialogVisible(false)}
+          style={{ backgroundColor: colors.surface }}
+        >
+          <Dialog.Title style={{ color: colors.text }}>Edit Profile Details</Dialog.Title>
           <Dialog.Content>
             <TextInput
               label="Shop Name"
               value={shopName}
               onChangeText={setShopName}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
             <TextInput
               label="Shop Category"
               value={shopCategory}
               onChangeText={setShopCategory}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
             <TextInput
               label="Owner Name"
               value={ownerName}
               onChangeText={setOwnerName}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
             <TextInput
               label="Phone Number"
               value={phone}
               onChangeText={setPhone}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
               keyboardType="phone-pad"
             />
             <TextInput
@@ -818,21 +874,29 @@ export default function SyncScreen() {
               value={email}
               onChangeText={setEmail}
               mode="outlined"
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={{ backgroundColor: colors.inputBackground }}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
               keyboardType="email-address"
             />
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setProfileDialogVisible(false)}>Cancel</Button>
-            <Button onPress={handleProfileSave}>Save Updates</Button>
+            <Button textColor={colors.secondaryText} onPress={() => setProfileDialogVisible(false)}>Cancel</Button>
+            <Button textColor={colors.primary} onPress={handleProfileSave}>Save Updates</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
       {/* DIALOG: Change Password Form */}
       <Portal>
-        <Dialog visible={passwordDialogVisible} onDismiss={() => setPasswordDialogVisible(false)}>
-          <Dialog.Title>Change Password</Dialog.Title>
+        <Dialog
+          visible={passwordDialogVisible}
+          onDismiss={() => setPasswordDialogVisible(false)}
+          style={{ backgroundColor: colors.surface }}
+        >
+          <Dialog.Title style={{ color: colors.text }}>Change Password</Dialog.Title>
           <Dialog.Content>
             <TextInput
               label="Current Password"
@@ -840,8 +904,11 @@ export default function SyncScreen() {
               onChangeText={setOldPassword}
               secureTextEntry
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
             <TextInput
               label="New Password"
@@ -849,8 +916,11 @@ export default function SyncScreen() {
               onChangeText={setNewPassword}
               secureTextEntry
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
             <TextInput
               label="Confirm New Password"
@@ -858,36 +928,50 @@ export default function SyncScreen() {
               onChangeText={setConfirmPassword}
               secureTextEntry
               mode="outlined"
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={{ backgroundColor: colors.inputBackground }}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setPasswordDialogVisible(false)}>Cancel</Button>
-            <Button onPress={handlePasswordSave}>Confirm</Button>
+            <Button textColor={colors.secondaryText} onPress={() => setPasswordDialogVisible(false)}>Cancel</Button>
+            <Button textColor={colors.primary} onPress={handlePasswordSave}>Confirm</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
       {/* DIALOG: Edit Business Details */}
       <Portal>
-        <Dialog visible={businessDetailsDialogVisible} onDismiss={() => setBusinessDetailsDialogVisible(false)}>
-          <Dialog.Title>Edit Business Details</Dialog.Title>
+        <Dialog
+          visible={businessDetailsDialogVisible}
+          onDismiss={() => setBusinessDetailsDialogVisible(false)}
+          style={{ backgroundColor: colors.surface }}
+        >
+          <Dialog.Title style={{ color: colors.text }}>Edit Business Details</Dialog.Title>
           <Dialog.Content>
             <TextInput
               label="GSTIN Number"
               value={gstin}
               onChangeText={setGstin}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
             <TextInput
               label="Business Address"
               value={businessAddress}
               onChangeText={setBusinessAddress}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
               multiline
               numberOfLines={2}
             />
@@ -896,40 +980,68 @@ export default function SyncScreen() {
               value={businessState}
               onChangeText={setBusinessState}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
             <TextInput
               label="Country"
               value={businessCountry}
               onChangeText={setBusinessCountry}
               mode="outlined"
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={{ backgroundColor: colors.inputBackground }}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setBusinessDetailsDialogVisible(false)}>Cancel</Button>
-            <Button onPress={handleBusinessDetailsSave}>Save</Button>
+            <Button textColor={colors.secondaryText} onPress={() => setBusinessDetailsDialogVisible(false)}>Cancel</Button>
+            <Button textColor={colors.primary} onPress={handleBusinessDetailsSave}>Save</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
       {/* DIALOG: Edit Print Layout Details */}
       <Portal>
-        <Dialog visible={printLayoutDialogVisible} onDismiss={() => setPrintLayoutDialogVisible(false)}>
-          <Dialog.Title>Edit Bill Print Layout Details</Dialog.Title>
+        <Dialog
+          visible={printLayoutDialogVisible}
+          onDismiss={() => setPrintLayoutDialogVisible(false)}
+          style={{ backgroundColor: colors.surface }}
+        >
+          <Dialog.Title style={{ color: colors.text }}>Edit Bill Print Layout Details</Dialog.Title>
           <ScrollView style={{ maxHeight: 400 }}>
             <Dialog.Content>
-              <Text style={{ fontSize: 13, fontWeight: 'bold', color: theme.colors.onSurface, marginBottom: 5 }}>Logo Image</Text>
+              <Text style={{ fontSize: fs(13), fontWeight: 'bold', color: colors.text, marginBottom: 5 }}>Logo Image</Text>
               {layoutLogoImage ? (
                 <View style={{ alignItems: 'center', marginBottom: 10 }}>
-                  <Image source={{ uri: layoutLogoImage }} style={{ width: 150, height: 50, resizeMode: 'contain', borderWidth: 1, borderColor: theme.colors.outlineVariant, borderRadius: 8, padding: 4 }} />
-                  <Button mode="text" textColor="#ef4444" onPress={() => setLayoutLogoImage(null)} style={{ marginTop: 2 }}>
+                  <Image
+                    source={{ uri: layoutLogoImage }}
+                    style={{
+                      width: 150,
+                      height: 50,
+                      resizeMode: 'contain',
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      borderRadius: 8,
+                      padding: 4,
+                    }}
+                  />
+                  <Button mode="text" textColor={colors.error} onPress={() => setLayoutLogoImage(null)} style={{ marginTop: 2 }}>
                     Remove Logo
                   </Button>
                 </View>
               ) : (
-                <Button mode="outlined" icon="image" onPress={pickLogoImage} style={{ marginBottom: 10 }}>
+                <Button
+                  mode="outlined"
+                  icon="image"
+                  textColor={colors.primary}
+                  onPress={pickLogoImage}
+                  style={{ marginBottom: 10, borderColor: colors.primary }}
+                >
                   Upload Logo Image
                 </Button>
               )}
@@ -939,24 +1051,33 @@ export default function SyncScreen() {
                 value={layoutHeaderSub}
                 onChangeText={setLayoutHeaderSub}
                 mode="outlined"
-                style={{ marginBottom: 10 }}
-                activeOutlineColor="#5a4bda"
+                textColor={colors.text}
+                placeholderTextColor={colors.placeholder}
+                style={dialogInputStyle}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
               />
               <TextInput
                 label="GSTIN Number"
                 value={gstin}
                 onChangeText={setGstin}
                 mode="outlined"
-                style={{ marginBottom: 10 }}
-                activeOutlineColor="#5a4bda"
+                textColor={colors.text}
+                placeholderTextColor={colors.placeholder}
+                style={dialogInputStyle}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
               />
               <TextInput
                 label="Business Address"
                 value={businessAddress}
                 onChangeText={setBusinessAddress}
                 mode="outlined"
-                style={{ marginBottom: 10 }}
-                activeOutlineColor="#5a4bda"
+                textColor={colors.text}
+                placeholderTextColor={colors.placeholder}
+                style={dialogInputStyle}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
                 multiline
                 numberOfLines={2}
               />
@@ -965,73 +1086,92 @@ export default function SyncScreen() {
                 value={layoutInstagram}
                 onChangeText={setLayoutInstagram}
                 placeholder="@my_shop"
+                placeholderTextColor={colors.placeholder}
                 mode="outlined"
-                style={{ marginBottom: 10 }}
-                activeOutlineColor="#5a4bda"
-                left={<TextInput.Icon icon="instagram" />}
+                textColor={colors.text}
+                style={dialogInputStyle}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
+                left={<TextInput.Icon icon="instagram" color={colors.secondaryText} />}
               />
               <TextInput
                 label="Email (Gmail)"
                 value={layoutGmail}
                 onChangeText={setLayoutGmail}
                 placeholder="shop@gmail.com"
+                placeholderTextColor={colors.placeholder}
                 mode="outlined"
-                style={{ marginBottom: 10 }}
-                activeOutlineColor="#5a4bda"
+                textColor={colors.text}
+                style={dialogInputStyle}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
                 keyboardType="email-address"
-                left={<TextInput.Icon icon="email-outline" />}
+                left={<TextInput.Icon icon="email-outline" color={colors.secondaryText} />}
               />
               <TextInput
                 label="Contact Number"
                 value={layoutContactNumber}
                 onChangeText={setLayoutContactNumber}
                 placeholder="+91 98765 43210"
+                placeholderTextColor={colors.placeholder}
                 mode="outlined"
-                style={{ marginBottom: 10 }}
-                activeOutlineColor="#5a4bda"
+                textColor={colors.text}
+                style={dialogInputStyle}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
                 keyboardType="phone-pad"
-                left={<TextInput.Icon icon="phone-outline" />}
+                left={<TextInput.Icon icon="phone-outline" color={colors.secondaryText} />}
               />
               <TextInput
                 label="Footer Message / Terms"
                 value={layoutFooterMsg}
                 onChangeText={setLayoutFooterMsg}
                 mode="outlined"
-                style={{ marginBottom: 10 }}
-                activeOutlineColor="#5a4bda"
+                textColor={colors.text}
+                placeholderTextColor={colors.placeholder}
+                style={dialogInputStyle}
+                activeOutlineColor={colors.primary}
+                outlineColor={colors.border}
                 multiline
                 numberOfLines={2}
               />
               <View style={[styles.switchRow, { paddingHorizontal: 0, marginTop: 5 }]}>
-                <Text style={[styles.switchLabel, { color: theme.colors.onSurface }]}>Show signature line in footer</Text>
+                <Text style={[styles.switchLabel, { color: colors.text, fontSize: fs(14) }]}>Show signature line in footer</Text>
                 <Switch
                   value={layoutShowSign}
                   onValueChange={setLayoutShowSign}
-                  thumbColor={layoutShowSign ? theme.colors.primary : '#f4f3f4'}
-                  trackColor={{ false: '#767577', true: '#cbbff8' }}
+                  thumbColor={layoutShowSign ? colors.primary : colors.switchThumbFalse}
+                  trackColor={{ false: colors.switchTrackFalse, true: colors.switchTrackTrue }}
                 />
               </View>
             </Dialog.Content>
           </ScrollView>
           <Dialog.Actions>
-            <Button onPress={() => setPrintLayoutDialogVisible(false)}>Cancel</Button>
-            <Button onPress={handlePrintLayoutSave}>Save Details</Button>
+            <Button textColor={colors.secondaryText} onPress={() => setPrintLayoutDialogVisible(false)}>Cancel</Button>
+            <Button textColor={colors.primary} onPress={handlePrintLayoutSave}>Save Details</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
       {/* DIALOG: Edit GST & Tax Settings */}
       <Portal>
-        <Dialog visible={gstTaxDialogVisible} onDismiss={() => setGstTaxDialogVisible(false)}>
-          <Dialog.Title>Edit GST & Tax Settings</Dialog.Title>
+        <Dialog
+          visible={gstTaxDialogVisible}
+          onDismiss={() => setGstTaxDialogVisible(false)}
+          style={{ backgroundColor: colors.surface }}
+        >
+          <Dialog.Title style={{ color: colors.text }}>Edit GST & Tax Settings</Dialog.Title>
           <Dialog.Content>
             <TextInput
               label="Standard GST Rate (%)"
               value={standardTaxRate}
               onChangeText={setStandardTaxRate}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
               keyboardType="numeric"
             />
             <TextInput
@@ -1039,8 +1179,11 @@ export default function SyncScreen() {
               value={reducedTaxRate}
               onChangeText={setReducedTaxRate}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
               keyboardType="numeric"
             />
             <TextInput
@@ -1048,8 +1191,11 @@ export default function SyncScreen() {
               value={essentialTaxRate}
               onChangeText={setEssentialTaxRate}
               mode="outlined"
-              style={{ marginBottom: 10 }}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={dialogInputStyle}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
               keyboardType="numeric"
             />
             <TextInput
@@ -1057,121 +1203,245 @@ export default function SyncScreen() {
               value={luxuryTaxRate}
               onChangeText={setLuxuryTaxRate}
               mode="outlined"
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={{ backgroundColor: colors.inputBackground }}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
               keyboardType="numeric"
             />
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setGstTaxDialogVisible(false)}>Cancel</Button>
-            <Button onPress={handleGstTaxSave}>Save</Button>
+            <Button textColor={colors.secondaryText} onPress={() => setGstTaxDialogVisible(false)}>Cancel</Button>
+            <Button textColor={colors.primary} onPress={handleGstTaxSave}>Save</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
 
       {/* DIALOG: General Informational Popups */}
       <Portal>
-        <Dialog visible={activeDialog === 'report_view'} onDismiss={() => setActiveDialog(null)} style={{ maxHeight: '90%' }}>
-          <Dialog.Title>{reportName}</Dialog.Title>
-          <Dialog.ScrollArea style={{ maxHeight: 520 }}>
+        <Dialog
+          visible={activeDialog === 'report_view'}
+          onDismiss={() => setActiveDialog(null)}
+          style={{ maxHeight: '90%', backgroundColor: colors.surface }}
+        >
+          <Dialog.Title style={{ color: colors.text }}>{reportName}</Dialog.Title>
+          <Dialog.ScrollArea style={{ maxHeight: 520, borderColor: colors.border }}>
             <ScrollView>
               <View style={{ paddingVertical: 8 }}>
-                <Text style={{ fontWeight: 'bold', marginBottom: 8 }}>Date range (YYYY-MM-DD)</Text>
-                <TextInput label="From date" value={reportFrom} onChangeText={setReportFrom} placeholder="2026-01-01" mode="outlined" dense />
-                <TextInput label="To date" value={reportTo} onChangeText={setReportTo} placeholder="2026-12-31" mode="outlined" dense style={{ marginTop: 8 }} />
+                <Text style={{ fontWeight: 'bold', marginBottom: 8, color: colors.text }}>Date range (YYYY-MM-DD)</Text>
+                <TextInput
+                  label="From date"
+                  value={reportFrom}
+                  onChangeText={setReportFrom}
+                  placeholder="2026-01-01"
+                  placeholderTextColor={colors.placeholder}
+                  textColor={colors.text}
+                  mode="outlined"
+                  dense
+                  style={{ backgroundColor: colors.inputBackground }}
+                  activeOutlineColor={colors.primary}
+                  outlineColor={colors.border}
+                />
+                <TextInput
+                  label="To date"
+                  value={reportTo}
+                  onChangeText={setReportTo}
+                  placeholder="2026-12-31"
+                  placeholderTextColor={colors.placeholder}
+                  textColor={colors.text}
+                  mode="outlined"
+                  dense
+                  style={{ marginTop: 8, backgroundColor: colors.inputBackground }}
+                  activeOutlineColor={colors.primary}
+                  outlineColor={colors.border}
+                />
 
-                <Text style={{ fontWeight: 'bold', marginTop: 16 }}>Figures shown</Text>
+                <Text style={{ fontWeight: 'bold', marginTop: 16, color: colors.text }}>Figures shown</Text>
                 {['Invoice count', 'Sales total', 'Tax total', 'Discount total', 'Average invoice', 'Product count', 'Stock quantity', 'Stock value'].map(item => (
-                  <Checkbox.Item key={item} label={item} status={reportFigures.includes(item) ? 'checked' : 'unchecked'} onPress={() => toggleReportOption(reportFigures, setReportFigures, item)} />
+                  <Checkbox.Item
+                    key={item}
+                    label={item}
+                    labelStyle={{ color: colors.text }}
+                    color={colors.primary}
+                    uncheckedColor={colors.secondaryText}
+                    status={reportFigures.includes(item) ? 'checked' : 'unchecked'}
+                    onPress={() => toggleReportOption(reportFigures, setReportFigures, item)}
+                  />
                 ))}
 
-                <Text style={{ fontWeight: 'bold', marginTop: 12 }}>Columns</Text>
+                <Text style={{ fontWeight: 'bold', marginTop: 12, color: colors.text }}>Columns</Text>
                 {['Date', 'Invoice #', 'Customer', 'Subtotal', 'Tax', 'Discount', 'Total', 'Payment method', 'Product', 'SKU', 'Quantity', 'Unit price'].map(item => (
-                  <Checkbox.Item key={item} label={item} status={reportColumns.includes(item) ? 'checked' : 'unchecked'} onPress={() => toggleReportOption(reportColumns, setReportColumns, item)} />
+                  <Checkbox.Item
+                    key={item}
+                    label={item}
+                    labelStyle={{ color: colors.text }}
+                    color={colors.primary}
+                    uncheckedColor={colors.secondaryText}
+                    status={reportColumns.includes(item) ? 'checked' : 'unchecked'}
+                    onPress={() => toggleReportOption(reportColumns, setReportColumns, item)}
+                  />
                 ))}
 
-                <Text style={{ fontWeight: 'bold', marginTop: 12 }}>Layout</Text>
-                <SegmentedButtons value={reportLayout} onValueChange={setReportLayout} buttons={[
-                  { value: 'compact', label: 'Compact' },
-                  { value: 'detailed', label: 'Detailed' },
-                ]} />
+                <Text style={{ fontWeight: 'bold', marginTop: 12, marginBottom: 6, color: colors.text }}>Layout</Text>
+                <SegmentedButtons
+                  value={reportLayout}
+                  onValueChange={setReportLayout}
+                  buttons={[
+                    { value: 'compact', label: 'Compact' },
+                    { value: 'detailed', label: 'Detailed' },
+                  ]}
+                  theme={segmentedTheme}
+                />
 
-                <Text style={{ fontWeight: 'bold', marginTop: 16 }}>Preview</Text>
+                <Text style={{ fontWeight: 'bold', marginTop: 16, color: colors.text }}>Preview</Text>
                 {reportName === 'Sales Report' ? (
                   <View style={{ marginTop: 10 }}>
-                    <View style={{ backgroundColor: '#eff6ff', borderRadius: 12, padding: 14, marginBottom: 10 }}>
-                      <Text style={{ color: '#475569', fontSize: 13 }}>Total sells (invoices)</Text>
-                      <Text style={{ color: '#1d4ed8', fontSize: 28, fontWeight: 'bold' }}>{salesDashboard.count}</Text>
-                      <Text style={{ color: '#475569', fontSize: 12 }}>{reportFrom || reportTo ? `${reportFrom || 'Beginning'} to ${reportTo || 'Today'}` : 'All dates'}</Text>
+                    <View
+                      style={{
+                        backgroundColor: colors.infoBackground,
+                        borderColor: colors.infoBorder,
+                        borderWidth: 1,
+                        borderRadius: 12,
+                        padding: 14,
+                        marginBottom: 10,
+                      }}
+                    >
+                      <Text style={{ color: colors.secondaryText, fontSize: 13 }}>Total sells (invoices)</Text>
+                      <Text style={{ color: isDarkMode ? colors.infoText : '#1d4ed8', fontSize: 28, fontWeight: 'bold' }}>
+                        {salesDashboard.count}
+                      </Text>
+                      <Text style={{ color: colors.secondaryText, fontSize: 12 }}>
+                        {reportFrom || reportTo ? `${reportFrom || 'Beginning'} to ${reportTo || 'Today'}` : 'All dates'}
+                      </Text>
                     </View>
 
                     <View style={{ flexDirection: 'row', gap: 7, marginBottom: 12 }}>
                       {[
-                        { title: 'Sales Income', value: salesDashboard.income, color: '#0e7490' },
-                        { title: 'Sales Profit', value: salesDashboard.profit, color: '#2563eb' },
-                        { title: 'Sales Cost', value: salesDashboard.cost, color: '#7c3aed' },
+                        { title: 'Sales Income', value: salesDashboard.income, color: isDarkMode ? '#38BDF8' : '#0e7490' },
+                        { title: 'Sales Profit', value: salesDashboard.profit, color: isDarkMode ? '#60A5FA' : '#2563eb' },
+                        { title: 'Sales Cost', value: salesDashboard.cost, color: isDarkMode ? '#A78BFA' : '#7c3aed' },
                       ].map(metric => (
-                        <View key={metric.title} style={{ flex: 1, minWidth: 0, backgroundColor: theme.colors.surfaceVariant, borderRadius: 10, padding: 9 }}>
-                          <Text numberOfLines={1} style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>{metric.title}</Text>
-                          <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 15, fontWeight: 'bold', color: metric.color, marginTop: 5 }}>₹{metric.value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</Text>
+                        <View
+                          key={metric.title}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            backgroundColor: colors.inputBackground,
+                            borderColor: colors.border,
+                            borderWidth: 1,
+                            borderRadius: 10,
+                            padding: 9,
+                          }}
+                        >
+                          <Text numberOfLines={1} style={{ fontSize: 11, color: colors.secondaryText }}>{metric.title}</Text>
+                          <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            style={{ fontSize: 15, fontWeight: 'bold', color: metric.color, marginTop: 5 }}
+                          >
+                            ₹{metric.value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                          </Text>
                         </View>
                       ))}
                     </View>
 
-                    <View style={{ backgroundColor: theme.colors.surface, borderRadius: 10, padding: 12, marginBottom: 10 }}>
-                      <Text style={{ fontWeight: 'bold', marginBottom: 8 }}>Sales Performance · Top Customers</Text>
+                    <View
+                      style={{
+                        backgroundColor: colors.inputBackground,
+                        borderColor: colors.border,
+                        borderWidth: 1,
+                        borderRadius: 10,
+                        padding: 12,
+                        marginBottom: 10,
+                      }}
+                    >
+                      <Text style={{ fontWeight: 'bold', marginBottom: 8, color: colors.text }}>Sales Performance · Top Customers</Text>
                       {salesCustomers.length ? salesCustomers.map(([name, amount], index) => (
-                        <View key={name} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, borderBottomWidth: index === salesCustomers.length - 1 ? 0 : StyleSheet.hairlineWidth, borderColor: theme.colors.outlineVariant }}>
-                          <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.onSurface }}>{index + 1}. {name}</Text>
-                          <Text style={{ fontWeight: '600', color: theme.colors.onSurface }}>₹{amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</Text>
+                        <View
+                          key={name}
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            paddingVertical: 5,
+                            borderBottomWidth: index === salesCustomers.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                            borderColor: colors.border,
+                          }}
+                        >
+                          <Text numberOfLines={1} style={{ flex: 1, color: colors.text }}>{index + 1}. {name}</Text>
+                          <Text style={{ fontWeight: '600', color: colors.text }}>₹{amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</Text>
                         </View>
-                      )) : <Text style={{ color: theme.colors.onSurfaceVariant }}>No sales in this date range.</Text>}
+                      )) : <Text style={{ color: colors.secondaryText }}>No sales in this date range.</Text>}
                     </View>
 
-                    <View style={{ backgroundColor: theme.colors.surface, borderRadius: 10, padding: 12, marginBottom: 10 }}>
-                      <Text style={{ fontWeight: 'bold', marginBottom: 8 }}>Product Analysis · Sales by Category</Text>
+                    <View
+                      style={{
+                        backgroundColor: colors.inputBackground,
+                        borderColor: colors.border,
+                        borderWidth: 1,
+                        borderRadius: 10,
+                        padding: 12,
+                        marginBottom: 10,
+                      }}
+                    >
+                      <Text style={{ fontWeight: 'bold', marginBottom: 8, color: colors.text }}>Product Analysis · Sales by Category</Text>
                       {salesCategories.length ? salesCategories.map(([name, amount]) => (
                         <View key={name} style={{ marginBottom: 8 }}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
-                            <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.onSurface }}>{name}</Text>
-                            <Text style={{ color: theme.colors.onSurfaceVariant }}>₹{amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</Text>
+                            <Text numberOfLines={1} style={{ flex: 1, color: colors.text }}>{name}</Text>
+                            <Text style={{ color: colors.secondaryText }}>₹{amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</Text>
                           </View>
-                          <View style={{ height: 7, backgroundColor: theme.colors.surfaceVariant, borderRadius: 5, overflow: 'hidden' }}>
-                            <View style={{ width: `${Math.max(3, amount / salesBarMax * 100)}%`, height: 7, backgroundColor: '#568cff', borderRadius: 5 }} />
+                          <View style={{ height: 7, backgroundColor: colors.selectedBackground, borderRadius: 5, overflow: 'hidden' }}>
+                            <View style={{ width: `${Math.max(3, amount / salesBarMax * 100)}%`, height: 7, backgroundColor: colors.primary, borderRadius: 5 }} />
                           </View>
                         </View>
-                      )) : <Text style={{ color: theme.colors.onSurfaceVariant }}>No product category data in this date range.</Text>}
+                      )) : <Text style={{ color: colors.secondaryText }}>No product category data in this date range.</Text>}
                     </View>
-                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11, marginBottom: 8 }}>Cost and profit use each sold product’s saved purchase price. Products without a purchase price count as zero cost.</Text>
+                    <Text style={{ color: colors.secondaryText, fontSize: 11, marginBottom: 8 }}>
+                      Cost and profit use each sold product’s saved purchase price. Products without a purchase price count as zero cost.
+                    </Text>
                   </View>
                 ) : null}
-                <Text style={{ marginTop: 6 }}>{reportFigures
-                  .filter(item => reportIsInventory ? ['Product count', 'Stock quantity', 'Stock value'].includes(item) : ['Invoice count', 'Sales total', 'Tax total', 'Discount total', 'Average invoice'].includes(item))
-                  .map(item => `${item}: ${reportMetricValues[item]}`).join('  ·  ') || 'Select figures above to show them in the report.'}</Text>
+                <Text style={{ marginTop: 6, color: colors.text }}>
+                  {reportFigures
+                    .filter(item => reportIsInventory ? ['Product count', 'Stock quantity', 'Stock value'].includes(item) : ['Invoice count', 'Sales total', 'Tax total', 'Discount total', 'Average invoice'].includes(item))
+                    .map(item => `${item}: ${reportMetricValues[item]}`).join('  ·  ') || 'Select figures above to show them in the report.'}
+                </Text>
                 {reportLayout === 'detailed' && reportRows.map((row, index) => (
-                  <Text key={index} style={{ marginTop: 6, color: '#475569' }}>{reportColumns
-                    .filter(column => row[column] !== undefined)
-                    .map(column => `${column}: ${row[column]}`).join('  ·  ') || 'Choose columns above to preview row details.'}</Text>
+                  <Text key={index} style={{ marginTop: 6, color: colors.secondaryText }}>
+                    {reportColumns
+                      .filter(column => row[column] !== undefined)
+                      .map(column => `${column}: ${row[column]}`).join('  ·  ') || 'Choose columns above to preview row details.'}
+                  </Text>
                 ))}
-                {(reportName === 'Purchase Report' || reportName === 'Supplier Report') && <Text style={{ marginTop: 8, color: '#b45309' }}>Purchase records are not stored in this app yet.</Text>}
-                {(reportName === 'GST Report') && <Text style={{ marginTop: 8 }}>GST shown above is calculated from saved sales invoices.</Text>}
+                {(reportName === 'Purchase Report' || reportName === 'Supplier Report') && (
+                  <Text style={{ marginTop: 8, color: colors.warning }}>Purchase records are not stored in this app yet.</Text>
+                )}
+                {(reportName === 'GST Report') && (
+                  <Text style={{ marginTop: 8, color: colors.text }}>GST shown above is calculated from saved sales invoices.</Text>
+                )}
               </View>
             </ScrollView>
           </Dialog.ScrollArea>
           <Dialog.Actions>
-            <Button onPress={() => setActiveDialog(null)}>Close</Button>
-            <Button onPress={saveReportConfig}>Save report</Button>
+            <Button textColor={colors.secondaryText} onPress={() => setActiveDialog(null)}>Close</Button>
+            <Button textColor={colors.primary} onPress={saveReportConfig}>Save report</Button>
           </Dialog.Actions>
         </Dialog>
 
-        <Dialog visible={activeDialog !== null && activeDialog !== 'report_view'} onDismiss={() => setActiveDialog(null)}>
-          <Dialog.Title>{dialogTitle}</Dialog.Title>
+        <Dialog
+          visible={activeDialog !== null && activeDialog !== 'report_view'}
+          onDismiss={() => setActiveDialog(null)}
+          style={{ backgroundColor: colors.surface }}
+        >
+          <Dialog.Title style={{ color: colors.text }}>{dialogTitle}</Dialog.Title>
           <Dialog.Content>
-            <Text style={{ fontSize: 14, color: '#334155', lineHeight: 20 }}>
+            <Text style={{ fontSize: fs(14), color: colors.text, lineHeight: fs(20) }}>
               {dialogContent}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setActiveDialog(null)}>Dismiss</Button>
+            <Button textColor={colors.primary} onPress={() => setActiveDialog(null)}>Dismiss</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -1183,7 +1453,6 @@ const styles = StyleSheet.create({
   container: {
     padding: 16,
     paddingTop: 44,
-    backgroundColor: '#f1f5f9',
     flexGrow: 1,
     paddingBottom: 40,
   },
@@ -1193,38 +1462,31 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#0f172a',
     letterSpacing: 0.5,
   },
   subtitle: {
     fontSize: 12,
-    color: '#64748b',
     marginTop: 4,
     fontWeight: '500',
   },
   mainCard: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     elevation: 4,
-    shadowColor: '#0f172a',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 10,
     overflow: 'hidden',
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
   },
   accordionTitle: {
     fontWeight: 'bold',
     fontSize: 15,
-    color: '#1e293b',
   },
   accordionChild: {
-    backgroundColor: '#f8fafc',
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
   },
   row: {
     flexDirection: 'row',
@@ -1233,17 +1495,14 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    color: '#64748b',
     fontWeight: '500',
   },
   value: {
     fontSize: 13,
-    color: '#0f172a',
     fontWeight: 'bold',
   },
   subLabel: {
     fontSize: 12,
-    color: '#64748b',
     fontWeight: 'bold',
     marginBottom: 8,
     textTransform: 'uppercase',
@@ -1257,32 +1516,9 @@ const styles = StyleSheet.create({
   },
   switchLabel: {
     fontSize: 14,
-    color: '#334155',
     fontWeight: '500',
-  },
-  gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  gridBtn: {
-    width: '48%',
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    padding: 10,
-    alignItems: 'center',
-    marginVertical: 6,
-    elevation: 1,
-  },
-  gridText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#475569',
-    textAlign: 'center',
-    marginTop: 6,
+    flex: 1,
+    paddingRight: 8,
   },
   logoutBtn: {
     borderRadius: 12,

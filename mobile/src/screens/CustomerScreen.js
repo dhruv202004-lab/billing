@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { View, StyleSheet, FlatList, Alert, ScrollView, Linking, Platform } from 'react-native';
-import { Text, TextInput, Button, Divider, FAB, Portal, Dialog, IconButton, Card, useTheme } from 'react-native-paper';
+import { Text, TextInput, Button, FAB, Portal, Dialog, IconButton, Card } from 'react-native-paper';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 import { dbService } from '../services/dbService';
 import { syncService } from '../services/syncService';
 import { getDB } from '../database/sqlite';
 
 export default function CustomerScreen() {
   const { user } = useContext(AuthContext);
-  const theme = useTheme();
+  const { colors, isDarkMode, fs } = useContext(ThemeContext);
   const isFocused = useIsFocused();
   const navigation = useNavigation();
 
@@ -113,8 +114,8 @@ export default function CustomerScreen() {
       'Are you sure you want to delete this customer?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Delete', 
+        {
+          text: 'Delete',
           style: 'destructive',
           onPress: async () => {
             try {
@@ -133,7 +134,7 @@ export default function CustomerScreen() {
 
   const handleMessage = (item) => {
     const cleanPhone = item.phone.replace(/[^0-9+]/g, '');
-    const reminderMsg = item.outstanding_balance > 0 
+    const reminderMsg = item.outstanding_balance > 0
       ? `Hello ${item.name}, this is a reminder from ${user?.shopName || 'our shop'}. Your outstanding balance is ₹${item.outstanding_balance}. Kindly clear it at your earliest convenience.`
       : `Hello ${item.name}, thank you for choosing ${user?.shopName || 'our shop'}! We appreciate your continued business.`;
 
@@ -147,61 +148,61 @@ export default function CustomerScreen() {
     });
   };
 
-  const getAvatarColor = (name) => {
-    const colors = ['#00bfa5', '#3f51b5', '#ff5722', '#673ab7', '#e91e63', '#795548', '#2196f3', '#4caf50'];
+  const getAvatarColor = (custName) => {
+    const avatarColors = ['#00bfa5', '#3f51b5', '#ff5722', '#673ab7', '#e91e63', '#795548', '#2196f3', '#4caf50'];
     let hash = 0;
-    for (let i = 0; i < name.length; i++) {
-      hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    for (let i = 0; i < custName.length; i++) {
+      hash = custName.charCodeAt(i) + ((hash << 5) - hash);
     }
-    const index = Math.abs(hash % colors.length);
-    return colors[index];
+    const index = Math.abs(hash % avatarColors.length);
+    return avatarColors[index];
   };
 
-  const getInitials = (name) => {
-    if (!name) return '';
-    const parts = name.trim().split(/\s+/);
+  const getInitials = (custName) => {
+    if (!custName) return '';
+    const parts = custName.trim().split(/\s+/);
     if (parts.length >= 2) {
       return (parts[0][0] + parts[1][0]).toUpperCase();
     }
-    return name.substring(0, 2).toUpperCase();
+    return custName.substring(0, 2).toUpperCase();
   };
 
-  const filteredCustomers = customers.filter(c => 
-    c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+  const filteredCustomers = customers.filter(c =>
+    c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     c.phone.includes(searchQuery) ||
     (c.email && c.email.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
   return (
     <Portal.Host>
-      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.colors.onBackground }]}>Customer Directory</Text>
-          <Text style={[styles.subtitle, { color: theme.colors.onBackground + '99' }]}>Manage your customer database and billing history.</Text>
+          <Text style={[styles.title, { color: colors.text, fontSize: fs(24) }]}>Customer Directory</Text>
+          <Text style={[styles.subtitle, { color: colors.secondaryText, fontSize: fs(14) }]}>Manage your customer database and billing history.</Text>
         </View>
 
         <View style={styles.searchContainer}>
           <TextInput
             placeholder="Search by name or mobile.."
-            placeholderTextColor={theme.colors.onSurface + '66'}
-            textColor={theme.colors.onSurface}
+            placeholderTextColor={colors.placeholder}
+            textColor={colors.text}
             value={searchQuery}
             onChangeText={setSearchQuery}
             mode="outlined"
-            style={[styles.searchBar, { backgroundColor: theme.colors.surface }]}
-            activeOutlineColor={theme.colors.primary}
-            outlineColor={theme.colors.outlineVariant}
+            style={[styles.searchBar, { backgroundColor: colors.inputBackground }]}
+            activeOutlineColor={colors.primary}
+            outlineColor={colors.border}
             dense
-            left={<TextInput.Icon icon="magnify" color={theme.colors.onSurface + '88'} />}
+            left={<TextInput.Icon icon="magnify" color={colors.secondaryText} />}
           />
-          <View style={styles.filterBtn}>
-            <IconButton icon="filter-variant" size={24} iconColor={theme.colors.onBackground} onPress={loadCustomers} />
+          <View style={[styles.filterBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <IconButton icon="filter-variant" size={24} iconColor={colors.text} onPress={loadCustomers} />
           </View>
         </View>
 
         {filteredCustomers.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={[styles.emptyText, { color: theme.colors.onBackground + '80' }]}>No customers found.</Text>
+            <Text style={[styles.emptyText, { color: colors.placeholder, fontSize: fs(15) }]}>No customers found.</Text>
           </View>
         ) : (
           <FlatList
@@ -209,7 +210,16 @@ export default function CustomerScreen() {
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ paddingBottom: 80 }}
             renderItem={({ item }) => (
-              <Card style={[styles.customerCard, { backgroundColor: theme.colors.surface }]}>
+              <Card
+                style={[
+                  styles.customerCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderWidth: isDarkMode ? 1 : 0,
+                  },
+                ]}
+              >
                 <Card.Content style={styles.cardContent}>
                   <View style={styles.cardTopRow}>
                     <View style={[styles.avatar, { backgroundColor: getAvatarColor(item.name) }]}>
@@ -218,60 +228,64 @@ export default function CustomerScreen() {
 
                     <View style={styles.detailsContainer}>
                       <View style={styles.nameRow}>
-                        <Text style={[styles.customerName, { color: theme.colors.onSurface }]}>{item.name}</Text>
+                        <Text style={[styles.customerName, { color: colors.text, fontSize: fs(16) }]}>{item.name}</Text>
                         <View style={styles.editDeleteContainer}>
                           <IconButton
                             icon="pencil-outline"
                             size={16}
-                            iconColor={theme.colors.primary}
+                            iconColor={colors.primary}
                             onPress={() => openEditDialog(item)}
                             style={styles.iconBtn}
                           />
                           <IconButton
                             icon="delete-outline"
                             size={16}
-                            iconColor="#d32f2f"
+                            iconColor={colors.error}
                             onPress={() => handleDeleteCustomer(item.id)}
                             style={styles.iconBtn}
                           />
                         </View>
                       </View>
-                      
+
                       <View style={styles.phoneRow}>
                         <IconButton
                           icon="phone-outline"
                           size={13}
-                          iconColor={theme.colors.onSurface + '88'}
+                          iconColor={colors.secondaryText}
                           style={styles.phoneIcon}
                         />
-                        <Text style={[styles.phoneText, { color: theme.colors.onSurface + 'cc' }]}>{item.phone}</Text>
+                        <Text style={[styles.phoneText, { color: colors.secondaryText, fontSize: fs(13) }]}>{item.phone}</Text>
                       </View>
                     </View>
 
                     <View style={styles.metricsContainer}>
                       {item.outstanding_balance > 0 ? (
                         <View style={styles.alignRight}>
-                          <Text style={styles.outstandingLabel}>Outstanding</Text>
-                          <Text style={styles.outstandingValue}>₹{Number(item.outstanding_balance).toLocaleString('en-IN')} Due</Text>
+                          <Text style={[styles.outstandingLabel, { color: colors.error, fontSize: fs(11) }]}>Outstanding</Text>
+                          <Text style={[styles.outstandingValue, { color: colors.error, fontSize: fs(14) }]}>
+                            ₹{Number(item.outstanding_balance).toLocaleString('en-IN')} Due
+                          </Text>
                         </View>
                       ) : (
                         <View style={styles.alignRight}>
-                          <Text style={[styles.invoicesLabel, { color: theme.colors.onSurface + 'aa' }]}>{item.invoiceCount} Invoices</Text>
-                          <Text style={[styles.totalBilledLabel, { color: theme.colors.onSurface }]}>₹{Number(item.totalSpent).toLocaleString('en-IN')} Total</Text>
+                          <Text style={[styles.invoicesLabel, { color: colors.success, fontSize: fs(11) }]}>{item.invoiceCount} Invoices</Text>
+                          <Text style={[styles.totalBilledLabel, { color: colors.secondaryText, fontSize: fs(13) }]}>
+                            ₹{Number(item.totalSpent).toLocaleString('en-IN')} Total
+                          </Text>
                         </View>
                       )}
                     </View>
                   </View>
 
-                  <View style={styles.cardBottomRow}>
+                  <View style={[styles.cardBottomRow, { borderTopColor: colors.border }]}>
                     <Button
                       mode="contained-tonal"
                       icon="message-text-outline"
                       onPress={() => handleMessage(item)}
                       style={styles.actionBtn}
-                      labelStyle={styles.actionBtnLabel}
-                      buttonColor="#f5f5fa"
-                      textColor="#4f566b"
+                      labelStyle={[styles.actionBtnLabel, { fontSize: fs(12) }]}
+                      buttonColor={colors.selectedBackground}
+                      textColor={colors.text}
                     >
                       Message
                     </Button>
@@ -280,9 +294,9 @@ export default function CustomerScreen() {
                       icon="receipt-outline"
                       onPress={() => navigation.navigate('InvoiceHistory', { customerId: item.id, customerName: item.name })}
                       style={styles.actionBtn}
-                      labelStyle={styles.actionBtnLabel}
-                      buttonColor="#f5f5fa"
-                      textColor="#4f566b"
+                      labelStyle={[styles.actionBtnLabel, { fontSize: fs(12) }]}
+                      buttonColor={colors.selectedBackground}
+                      textColor={colors.text}
                     >
                       Bill History
                     </Button>
@@ -295,14 +309,20 @@ export default function CustomerScreen() {
 
         <FAB
           icon="account-plus-outline"
-          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+          style={[styles.fab, { backgroundColor: colors.primary }]}
           onPress={openAddDialog}
-          color="#fff"
+          color={colors.onPrimary}
         />
 
         <Portal>
-          <Dialog visible={customerDialogVisible} onDismiss={() => setCustomerDialogVisible(false)}>
-            <Dialog.Title>{editingCustomer ? 'Edit Customer Details' : 'Add New Customer'}</Dialog.Title>
+          <Dialog
+            visible={customerDialogVisible}
+            onDismiss={() => setCustomerDialogVisible(false)}
+            style={{ backgroundColor: colors.surface }}
+          >
+            <Dialog.Title style={{ color: colors.text }}>
+              {editingCustomer ? 'Edit Customer Details' : 'Add New Customer'}
+            </Dialog.Title>
             <Dialog.Content>
               <ScrollView style={{ maxHeight: 350 }} keyboardShouldPersistTaps="handled">
                 <TextInput
@@ -310,8 +330,11 @@ export default function CustomerScreen() {
                   value={name}
                   onChangeText={setName}
                   mode="outlined"
-                  style={styles.dialogInput}
-                  activeOutlineColor="#5a4bda"
+                  textColor={colors.text}
+                  placeholderTextColor={colors.placeholder}
+                  style={[styles.dialogInput, { backgroundColor: colors.inputBackground }]}
+                  activeOutlineColor={colors.primary}
+                  outlineColor={colors.border}
                 />
                 <TextInput
                   label="Phone Number"
@@ -319,8 +342,11 @@ export default function CustomerScreen() {
                   onChangeText={setPhone}
                   keyboardType="phone-pad"
                   mode="outlined"
-                  style={styles.dialogInput}
-                  activeOutlineColor="#5a4bda"
+                  textColor={colors.text}
+                  placeholderTextColor={colors.placeholder}
+                  style={[styles.dialogInput, { backgroundColor: colors.inputBackground }]}
+                  activeOutlineColor={colors.primary}
+                  outlineColor={colors.border}
                 />
                 <TextInput
                   label="Email (Optional)"
@@ -329,8 +355,11 @@ export default function CustomerScreen() {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   mode="outlined"
-                  style={styles.dialogInput}
-                  activeOutlineColor="#5a4bda"
+                  textColor={colors.text}
+                  placeholderTextColor={colors.placeholder}
+                  style={[styles.dialogInput, { backgroundColor: colors.inputBackground }]}
+                  activeOutlineColor={colors.primary}
+                  outlineColor={colors.border}
                 />
                 <TextInput
                   label="Outstanding Balance (₹)"
@@ -338,14 +367,17 @@ export default function CustomerScreen() {
                   onChangeText={setOutstandingBalance}
                   keyboardType="numeric"
                   mode="outlined"
-                  style={styles.dialogInput}
-                  activeOutlineColor="#5a4bda"
+                  textColor={colors.text}
+                  placeholderTextColor={colors.placeholder}
+                  style={[styles.dialogInput, { backgroundColor: colors.inputBackground }]}
+                  activeOutlineColor={colors.primary}
+                  outlineColor={colors.border}
                 />
               </ScrollView>
             </Dialog.Content>
             <Dialog.Actions>
-              <Button onPress={() => setCustomerDialogVisible(false)}>Cancel</Button>
-              <Button onPress={handleSaveCustomer}>Save</Button>
+              <Button textColor={colors.secondaryText} onPress={() => setCustomerDialogVisible(false)}>Cancel</Button>
+              <Button textColor={colors.primary} onPress={handleSaveCustomer}>Save</Button>
             </Dialog.Actions>
           </Dialog>
         </Portal>
@@ -357,7 +389,6 @@ export default function CustomerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
     padding: 16,
     paddingTop: 50,
   },
@@ -367,11 +398,9 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#0f172a',
   },
   subtitle: {
     fontSize: 14,
-    color: '#64748b',
     marginTop: 4,
   },
   searchContainer: {
@@ -381,13 +410,10 @@ const styles = StyleSheet.create({
   },
   searchBar: {
     flex: 1,
-    backgroundColor: '#fff',
     marginRight: 8,
   },
   filterBtn: {
-    backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
     borderRadius: 8,
     height: 48,
     width: 48,
@@ -401,15 +427,13 @@ const styles = StyleSheet.create({
     paddingVertical: 80,
   },
   emptyText: {
-    color: '#64748b',
     fontSize: 15,
   },
   customerCard: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     marginBottom: 12,
     elevation: 2,
-    shadowColor: '#0f172a',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -445,7 +469,6 @@ const styles = StyleSheet.create({
   customerName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#0f172a',
   },
   editDeleteContainer: {
     flexDirection: 'row',
@@ -470,7 +493,6 @@ const styles = StyleSheet.create({
   },
   phoneText: {
     fontSize: 13,
-    color: '#64748b',
     marginLeft: 2,
   },
   metricsContainer: {
@@ -484,27 +506,23 @@ const styles = StyleSheet.create({
   outstandingLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#ef4444',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   outstandingValue: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#ef4444',
     marginTop: 2,
   },
   invoicesLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#0d9488',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   totalBilledLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
     marginTop: 2,
   },
   cardBottomRow: {
@@ -512,7 +530,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 14,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
     paddingTop: 12,
   },
   actionBtn: {
@@ -531,6 +548,5 @@ const styles = StyleSheet.create({
   },
   dialogInput: {
     marginBottom: 10,
-    backgroundColor: '#fff',
   },
 });

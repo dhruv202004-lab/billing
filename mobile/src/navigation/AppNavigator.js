@@ -2,6 +2,7 @@ import React, { useContext } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
 import MainScreen from '../screens/MainScreen';
@@ -14,17 +15,30 @@ const Stack = createNativeStackNavigator();
 
 export default function AppNavigator() {
   const { isAuthenticated, loading } = useContext(AuthContext);
+  const { colors, fs } = useContext(ThemeContext);
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#5a4bda" />
+      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
 
+  const themedHeaderOptions = {
+    headerShown: true,
+    headerTintColor: colors.headerText,
+    headerStyle: { backgroundColor: colors.header },
+    headerTitleStyle: { color: colors.headerText, fontSize: fs(18) },
+  };
+
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
       {isAuthenticated ? (
         <>
           <Stack.Screen name="Main" component={MainScreen} />
@@ -32,41 +46,33 @@ export default function AppNavigator() {
             name="Analytics"
             component={AnalyticsScreen}
             options={{
-              headerShown: true,
+              ...themedHeaderOptions,
               title: 'Reports & Analytics',
-              headerTintColor: '#fff',
-              headerStyle: { backgroundColor: '#071327' },
             }}
           />
           <Stack.Screen
             name="PurchaseInventory"
             component={InventoryScreen}
             options={{
-              headerShown: true,
+              ...themedHeaderOptions,
               title: 'Purchase Inventory',
-              headerTintColor: '#fff',
-              headerStyle: { backgroundColor: '#5a4bda' },
             }}
           />
-          <Stack.Screen 
-            name="InvoiceDetails" 
-            component={InvoiceDetailsScreen} 
-            options={{ 
-              headerShown: true, 
+          <Stack.Screen
+            name="InvoiceDetails"
+            component={InvoiceDetailsScreen}
+            options={{
+              ...themedHeaderOptions,
               title: 'Invoice Details',
-              headerTintColor: '#fff',
-              headerStyle: { backgroundColor: '#5a4bda' }
-            }} 
+            }}
           />
-          <Stack.Screen 
-            name="InvoiceHistory" 
-            component={InvoiceHistoryScreen} 
-            options={{ 
-              headerShown: true, 
+          <Stack.Screen
+            name="InvoiceHistory"
+            component={InvoiceHistoryScreen}
+            options={{
+              ...themedHeaderOptions,
               title: 'Invoice History',
-              headerTintColor: '#fff',
-              headerStyle: { backgroundColor: '#5a4bda' }
-            }} 
+            }}
           />
         </>
       ) : (
@@ -84,6 +90,5 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
   },
 });

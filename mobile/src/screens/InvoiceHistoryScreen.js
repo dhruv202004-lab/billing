@@ -3,10 +3,12 @@ import { View, StyleSheet, FlatList } from 'react-native';
 import { Text, TextInput, Divider, List, IconButton } from 'react-native-paper';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 import { dbService } from '../services/dbService';
 
 export default function InvoiceHistoryScreen({ route }) {
   const { user } = useContext(AuthContext);
+  const { colors, isDarkMode, fs } = useContext(ThemeContext);
   const navigation = useNavigation();
   const isFocused = useIsFocused();
 
@@ -36,7 +38,7 @@ export default function InvoiceHistoryScreen({ route }) {
     }
   }, [isFocused, customerId]);
 
-  const filteredInvoices = invoices.filter(inv => 
+  const filteredInvoices = invoices.filter(inv =>
     inv.invoice_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
     inv.customer_name.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -46,19 +48,27 @@ export default function InvoiceHistoryScreen({ route }) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {customerName && (
-        <View style={styles.filterBanner}>
+        <View
+          style={[
+            styles.filterBanner,
+            {
+              backgroundColor: colors.infoBackground,
+              borderColor: colors.infoBorder,
+            },
+          ]}
+        >
           <View style={styles.filterBannerTextContainer}>
-            <List.Icon icon="account-filter-outline" color="#5a4bda" style={styles.filterBannerIcon} />
-            <Text style={styles.filterBannerText}>
+            <List.Icon icon="account-filter-outline" color={colors.primary} style={styles.filterBannerIcon} />
+            <Text style={[styles.filterBannerText, { color: colors.infoText, fontSize: fs(14) }]}>
               Invoices for <Text style={styles.boldText}>{customerName}</Text>
             </Text>
           </View>
           <IconButton
             icon="close-circle"
             size={22}
-            iconColor="#ef4444"
+            iconColor={colors.error}
             onPress={clearFilter}
             style={styles.clearBtn}
           />
@@ -67,33 +77,48 @@ export default function InvoiceHistoryScreen({ route }) {
 
       <TextInput
         placeholder="Search by Invoice # or Customer..."
+        placeholderTextColor={colors.placeholder}
+        textColor={colors.text}
         value={searchQuery}
         onChangeText={setSearchQuery}
         mode="outlined"
-        style={styles.searchBar}
-        activeOutlineColor="#5a4bda"
-        outlineColor="#cbd5e1"
+        style={[styles.searchBar, { backgroundColor: colors.inputBackground }]}
+        activeOutlineColor={colors.primary}
+        outlineColor={colors.border}
         dense
-        left={<TextInput.Icon icon="magnify" color="#777" />}
+        left={<TextInput.Icon icon="magnify" color={colors.secondaryText} />}
       />
 
       {filteredInvoices.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>No invoices found.</Text>
+          <Text style={[styles.emptyText, { color: colors.placeholder, fontSize: fs(15) }]}>No invoices found.</Text>
         </View>
       ) : (
         <FlatList
           data={filteredInvoices}
           keyExtractor={(item) => item.id}
-          ItemSeparatorComponent={Divider}
+          contentContainerStyle={{ paddingBottom: 24, gap: 8 }}
           renderItem={({ item }) => (
             <List.Item
               title={`# ${item.invoice_number}`}
+              titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
               description={`Customer: ${item.customer_name} | ${new Date(item.created_at).toLocaleDateString()}`}
-              right={() => <Text style={styles.invoiceAmount}>₹{Number(item.total).toLocaleString('en-IN')}</Text>}
-              left={() => <List.Icon icon="receipt" color="#5a4bda" />}
+              descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+              right={() => (
+                <Text style={[styles.invoiceAmount, { color: colors.text, fontSize: fs(15) }]}>
+                  ₹{Number(item.total).toLocaleString('en-IN')}
+                </Text>
+              )}
+              left={() => <List.Icon icon="receipt" color={colors.primary} />}
               onPress={() => navigation.navigate('InvoiceDetails', { invoice: item })}
-              style={styles.listItem}
+              style={[
+                styles.listItem,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderWidth: isDarkMode ? 1 : 0,
+                },
+              ]}
             />
           )}
         />
@@ -105,19 +130,16 @@ export default function InvoiceHistoryScreen({ route }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
     padding: 16,
   },
   filterBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#eff6ff',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
     marginBottom: 16,
   },
   filterBannerTextContainer: {
@@ -134,7 +156,6 @@ const styles = StyleSheet.create({
   },
   filterBannerText: {
     fontSize: 14,
-    color: '#1e3a8a',
   },
   boldText: {
     fontWeight: 'bold',
@@ -144,7 +165,6 @@ const styles = StyleSheet.create({
   },
   searchBar: {
     marginBottom: 16,
-    backgroundColor: '#fff',
   },
   emptyContainer: {
     flex: 1,
@@ -152,15 +172,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    color: '#64748b',
     fontSize: 15,
   },
   listItem: {
-    backgroundColor: '#fff',
     borderRadius: 12,
     marginVertical: 4,
     elevation: 1,
-    shadowColor: '#0f172a',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
     shadowRadius: 4,
@@ -169,7 +187,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: 'bold',
     alignSelf: 'center',
-    color: '#0f172a',
     marginRight: 10,
   },
 });

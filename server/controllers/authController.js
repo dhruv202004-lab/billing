@@ -30,9 +30,10 @@ const parseMongooseError = (error) => {
 exports.registerUser = async (req, res) => {
   try {
     const { ownerName, email, password, shopName, shopCategory, phone } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
 
     // Check if user exists
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists with this email' });
     }
@@ -40,7 +41,7 @@ exports.registerUser = async (req, res) => {
     // Create user
     const user = await User.create({
       ownerName,
-      email,
+      email: normalizedEmail,
       password,
       shopName,
       shopCategory,
@@ -75,14 +76,15 @@ exports.registerUser = async (req, res) => {
 exports.loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
 
     // Validate inputs
-    if (!email || !password) {
+    if (!normalizedEmail || !password) {
       return res.status(400).json({ message: 'Please provide both email and password' });
     }
 
     // Find user
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
 
     // Validate credentials
     if (user && (await user.comparePassword(password))) {

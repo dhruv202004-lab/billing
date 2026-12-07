@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
-import { Text, Card, List, Divider, Button, useTheme } from 'react-native-paper';
+import { Text, Card, List, Divider, Button } from 'react-native-paper';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 import { dbService } from '../services/dbService';
 import { syncService } from '../services/syncService';
 
 export default function DashboardScreen() {
   const { user } = useContext(AuthContext);
-  const theme = useTheme();
+  const { colors, isDarkMode, fs } = useContext(ThemeContext);
   const navigation = useNavigation();
   const isFocused = useIsFocused();
 
@@ -77,30 +78,54 @@ export default function DashboardScreen() {
     loadData();
   };
 
+  const cardSurfaceStyle = {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: isDarkMode ? 1 : 0,
+  };
+
   if (loading) {
     return (
-      <View style={styles.center}>
-        <Text>Loading Dashboard...</Text>
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Text style={{ color: colors.secondaryText, fontSize: fs(14) }}>Loading Dashboard...</Text>
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+            progressBackgroundColor={colors.surface}
+          />
+        }
       >
         <View style={styles.welcomeBanner}>
-          <Text style={[styles.welcomeTitle, { color: theme.colors.onBackground + 'b3' }]}>Welcome back,</Text>
-          <Text style={[styles.shopName, { color: theme.colors.primary }]}>{user?.shopName || 'My Shop'}</Text>
-          <Text style={[styles.ownerSub, { color: theme.colors.onBackground + '80' }]}>Category: {user?.shopCategory} | Owner: {user?.ownerName}</Text>
+          <Text style={[styles.welcomeTitle, { color: colors.secondaryText, fontSize: fs(16) }]}>Welcome back,</Text>
+          <Text style={[styles.shopName, { color: colors.primary, fontSize: fs(26) }]}>{user?.shopName || 'My Shop'}</Text>
+          <Text style={[styles.ownerSub, { color: colors.placeholder, fontSize: fs(12) }]}>
+            Category: {user?.shopCategory} | Owner: {user?.ownerName}
+          </Text>
         </View>
 
         {metrics.syncQueueCount > 0 && (
-          <Card style={styles.syncAlertCard}>
+          <Card
+            style={[
+              styles.syncAlertCard,
+              {
+                backgroundColor: colors.warningBackground,
+                borderColor: colors.warningBorder,
+              },
+            ]}
+          >
             <Card.Content style={styles.syncAlertContent}>
-              <Text style={styles.syncAlertText}>
+              <Text style={[styles.syncAlertText, { color: colors.warning, fontSize: fs(13) }]}>
                 ⚠️ {metrics.syncQueueCount} billing operations pending database sync.
               </Text>
             </Card.Content>
@@ -108,94 +133,103 @@ export default function DashboardScreen() {
         )}
 
         <View style={styles.grid}>
-          <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]}>
+          <Card style={[styles.gridCard, cardSurfaceStyle]}>
             <Card.Content>
-              <Text style={[styles.metricLabel, { color: theme.colors.onSurface + '99' }]}>Today's Sales</Text>
-              <Text style={[styles.metricValue, { color: theme.colors.onSurface }]}>₹{metrics.todaySales.toFixed(2)}</Text>
+              <Text style={[styles.metricLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Today's Sales</Text>
+              <Text style={[styles.metricValue, { color: colors.text, fontSize: fs(20) }]}>₹{metrics.todaySales.toFixed(2)}</Text>
             </Card.Content>
           </Card>
-          <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]}>
+          <Card style={[styles.gridCard, cardSurfaceStyle]}>
             <Card.Content>
-              <Text style={[styles.metricLabel, { color: theme.colors.onSurface + '99' }]}>Total Bills</Text>
-              <Text style={[styles.metricValue, { color: theme.colors.onSurface }]}>{metrics.invoiceCount}</Text>
+              <Text style={[styles.metricLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Total Bills</Text>
+              <Text style={[styles.metricValue, { color: colors.text, fontSize: fs(20) }]}>{metrics.invoiceCount}</Text>
             </Card.Content>
           </Card>
         </View>
 
         <View style={styles.grid}>
-          <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]}>
+          <Card style={[styles.gridCard, cardSurfaceStyle]}>
             <Card.Content>
-              <Text style={[styles.metricLabel, { color: theme.colors.onSurface + '99' }]}>Low Stock Items</Text>
-              <Text style={[styles.metricValue, metrics.lowStockCount > 0 ? styles.alertValue : { color: theme.colors.onSurface }]}>
+              <Text style={[styles.metricLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Low Stock Items</Text>
+              <Text
+                style={[
+                  styles.metricValue,
+                  { color: metrics.lowStockCount > 0 ? colors.error : colors.text, fontSize: fs(20) },
+                ]}
+              >
                 {metrics.lowStockCount}
               </Text>
             </Card.Content>
           </Card>
-          <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]}>
+          <Card style={[styles.gridCard, cardSurfaceStyle]}>
             <Card.Content>
-              <Text style={[styles.metricLabel, { color: theme.colors.onSurface + '99' }]}>Offline Changes</Text>
-              <Text style={[styles.metricValue, { color: theme.colors.onSurface }]}>{metrics.syncQueueCount}</Text>
+              <Text style={[styles.metricLabel, { color: colors.secondaryText, fontSize: fs(12) }]}>Offline Changes</Text>
+              <Text style={[styles.metricValue, { color: colors.text, fontSize: fs(20) }]}>{metrics.syncQueueCount}</Text>
             </Card.Content>
           </Card>
         </View>
 
-        <Card style={[styles.sectionCard, { backgroundColor: theme.colors.surface }]}>
+        <Card style={[styles.sectionCard, cardSurfaceStyle]}>
           <Card.Content>
             <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>Recent Invoices</Text>
-              <Button 
-                mode="text" 
-                compact 
-                textColor={theme.colors.primary} 
+              <Text style={[styles.sectionTitle, { color: colors.text, fontSize: fs(16) }]}>Recent Invoices</Text>
+              <Button
+                mode="text"
+                compact
+                textColor={colors.primary}
                 onPress={() => navigation.navigate('InvoiceHistory')}
               >
                 View All
               </Button>
             </View>
-            <Divider style={styles.divider} />
+            <Divider style={[styles.divider, { backgroundColor: colors.border }]} />
             {recentInvoices.length === 0 ? (
-              <Text style={[styles.emptyText, { color: theme.colors.onSurface + '80' }]}>No invoices created yet.</Text>
+              <Text style={[styles.emptyText, { color: colors.placeholder, fontSize: fs(14) }]}>No invoices created yet.</Text>
             ) : (
               recentInvoices.map((inv) => (
                 <View key={inv.id}>
                   <List.Item
                     title={`# ${inv.invoice_number}`}
-                    titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                    titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                     description={`Customer: ${inv.customer_name} | ${inv.payment_method}`}
-                    descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
-                    right={() => <Text style={[styles.invoiceAmount, { color: theme.colors.onSurface }]}>₹{Number(inv.total).toFixed(2)}</Text>}
+                    descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+                    right={() => (
+                      <Text style={[styles.invoiceAmount, { color: colors.text, fontSize: fs(15) }]}>
+                        ₹{Number(inv.total).toFixed(2)}
+                      </Text>
+                    )}
                     onPress={() => navigation.navigate('InvoiceDetails', { invoice: inv })}
                     style={styles.listItem}
                   />
-                  <Divider />
+                  <Divider style={{ backgroundColor: colors.border }} />
                 </View>
               ))
             )}
           </Card.Content>
         </Card>
 
-        <Card style={[styles.sectionCard, styles.bottomSpace, { backgroundColor: theme.colors.surface }]}>
+        <Card style={[styles.sectionCard, styles.bottomSpace, cardSurfaceStyle]}>
           <Card.Content>
-            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>Low Stock Alerts</Text>
-            <Divider style={styles.divider} />
+            <Text style={[styles.sectionTitle, { color: colors.text, fontSize: fs(16) }]}>Low Stock Alerts</Text>
+            <Divider style={[styles.divider, { backgroundColor: colors.border }]} />
             {lowStockProducts.length === 0 ? (
-              <Text style={[styles.emptyText, { color: theme.colors.onSurface + '80' }]}>All products are well stocked.</Text>
+              <Text style={[styles.emptyText, { color: colors.placeholder, fontSize: fs(14) }]}>All products are well stocked.</Text>
             ) : (
               lowStockProducts.map((p) => (
                 <View key={p.id}>
                   <List.Item
                     title={p.name}
-                    titleStyle={{ color: theme.colors.onSurface, fontWeight: 'bold' }}
+                    titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
                     description={`SKU: ${p.sku || 'N/A'} | Price: ₹${p.price.toFixed(2)}`}
-                    descriptionStyle={{ color: theme.colors.onSurface + 'b3' }}
+                    descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
                     right={() => (
-                      <Text style={styles.stockCountAlert}>
+                      <Text style={[styles.stockCountAlert, { color: colors.error, fontSize: fs(13) }]}>
                         {p.stock} units left
                       </Text>
                     )}
                     style={styles.listItem}
                   />
-                  <Divider />
+                  <Divider style={{ backgroundColor: colors.border }} />
                 </View>
               ))
             )}
@@ -209,7 +243,6 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5fa',
   },
   scrollContainer: {
     padding: 16,
@@ -225,23 +258,18 @@ const styles = StyleSheet.create({
   },
   welcomeTitle: {
     fontSize: 16,
-    color: '#666',
   },
   shopName: {
     fontSize: 26,
     fontWeight: 'bold',
-    color: '#5a4bda',
     marginTop: 2,
   },
   ownerSub: {
     fontSize: 12,
-    color: '#888',
     marginTop: 4,
   },
   syncAlertCard: {
-    backgroundColor: '#fff9e6',
     borderWidth: 1,
-    borderColor: '#ffeaa7',
     marginBottom: 16,
     borderRadius: 8,
   },
@@ -249,7 +277,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   syncAlertText: {
-    color: '#d6a000',
     fontSize: 13,
     fontWeight: '600',
   },
@@ -263,26 +290,19 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
     elevation: 2,
     borderRadius: 12,
-    backgroundColor: '#fff',
   },
   metricLabel: {
     fontSize: 12,
-    color: '#777',
     marginBottom: 4,
   },
   metricValue: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
-  },
-  alertValue: {
-    color: '#d32f2f',
   },
   sectionCard: {
     marginTop: 16,
     elevation: 2,
     borderRadius: 12,
-    backgroundColor: '#fff',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -292,14 +312,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#444',
   },
   divider: {
     marginVertical: 10,
   },
   emptyText: {
     textAlign: 'center',
-    color: '#888',
     marginVertical: 10,
     fontSize: 14,
   },
@@ -311,11 +329,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: 'bold',
     alignSelf: 'center',
-    color: '#333',
   },
   stockCountAlert: {
     fontSize: 13,
-    color: '#d32f2f',
     fontWeight: '600',
     alignSelf: 'center',
   },

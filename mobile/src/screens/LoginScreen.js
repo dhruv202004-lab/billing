@@ -2,6 +2,7 @@ import React, { useState, useContext } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { TextInput, Button, Text, Card } from 'react-native-paper';
 import { AuthContext } from '../context/AuthContext';
+import { ThemeContext } from '../context/ThemeContext';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
@@ -10,6 +11,7 @@ export default function LoginScreen({ navigation }) {
   const [error, setError] = useState('');
 
   const { login } = useContext(AuthContext);
+  const { colors, isDarkMode, fs } = useContext(ThemeContext);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -29,19 +31,30 @@ export default function LoginScreen({ navigation }) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
     >
       <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Text style={styles.brandText}>Offline POS</Text>
-          <Text style={styles.subtitleText}>Manage your shop billing anywhere, anytime</Text>
+          <Text style={[styles.brandText, { color: colors.primary, fontSize: fs(32) }]}>Offline POS</Text>
+          <Text style={[styles.subtitleText, { color: colors.secondaryText, fontSize: fs(14) }]}>
+            Manage your shop billing anywhere, anytime
+          </Text>
         </View>
 
-        <Card style={styles.card}>
+        <Card
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: isDarkMode ? 1 : 0,
+            },
+          ]}
+        >
           <Card.Content>
-            <Text style={styles.cardTitle}>Sign In</Text>
+            <Text style={[styles.cardTitle, { color: colors.text, fontSize: fs(22) }]}>Sign In</Text>
 
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {error ? <Text style={[styles.errorText, { color: colors.error, fontSize: fs(14) }]}>{error}</Text> : null}
 
             <TextInput
               label="Email Address"
@@ -50,8 +63,11 @@ export default function LoginScreen({ navigation }) {
               mode="outlined"
               keyboardType="email-address"
               autoCapitalize="none"
-              style={styles.input}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.input, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
 
             <TextInput
@@ -60,8 +76,11 @@ export default function LoginScreen({ navigation }) {
               onChangeText={(text) => { setPassword(text); setError(''); }}
               mode="outlined"
               secureTextEntry
-              style={styles.input}
-              activeOutlineColor="#5a4bda"
+              textColor={colors.text}
+              placeholderTextColor={colors.placeholder}
+              style={[styles.input, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
             />
 
             <Button
@@ -70,16 +89,17 @@ export default function LoginScreen({ navigation }) {
               loading={loadingState}
               disabled={loadingState}
               style={styles.button}
-              buttonColor="#5a4bda"
-              labelStyle={styles.buttonLabel}
+              buttonColor={colors.primary}
+              textColor={colors.onPrimary}
+              labelStyle={[styles.buttonLabel, { fontSize: fs(16) }]}
             >
               Login
             </Button>
 
             <View style={styles.footer}>
-              <Text style={styles.footerText}>Don't have a shop account? </Text>
+              <Text style={[styles.footerText, { color: colors.secondaryText, fontSize: fs(14) }]}>Don't have a shop account? </Text>
               <Text
-                style={styles.linkText}
+                style={[styles.linkText, { color: colors.primary, fontSize: fs(14) }]}
                 onPress={() => navigation.navigate('Register')}
               >
                 Register
@@ -95,7 +115,6 @@ export default function LoginScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5fa',
   },
   scrollContainer: {
     flexGrow: 1,
@@ -109,12 +128,10 @@ const styles = StyleSheet.create({
   brandText: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#5a4bda',
     letterSpacing: 1,
   },
   subtitleText: {
     fontSize: 14,
-    color: '#666',
     textAlign: 'center',
     marginTop: 8,
     paddingHorizontal: 20,
@@ -122,18 +139,15 @@ const styles = StyleSheet.create({
   card: {
     elevation: 4,
     borderRadius: 16,
-    backgroundColor: '#fff',
     paddingVertical: 10,
   },
   cardTitle: {
     fontSize: 22,
     fontWeight: '600',
     marginBottom: 20,
-    color: '#333',
   },
   input: {
     marginBottom: 16,
-    backgroundColor: '#fff',
   },
   button: {
     marginTop: 10,
@@ -145,7 +159,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   errorText: {
-    color: '#d32f2f',
     marginBottom: 16,
     textAlign: 'center',
     fontWeight: '500',
@@ -155,11 +168,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 24,
   },
-  footerText: {
-    color: '#666',
-  },
+  footerText: {},
   linkText: {
-    color: '#5a4bda',
     fontWeight: 'bold',
   },
 });
