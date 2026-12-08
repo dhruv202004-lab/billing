@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
 import { View, StyleSheet, FlatList, Alert, ScrollView, Linking, Platform } from 'react-native';
 import { Text, TextInput, Button, FAB, Portal, Dialog, IconButton, Card } from 'react-native-paper';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -25,8 +25,8 @@ export default function CustomerScreen() {
   const [email, setEmail] = useState('');
   const [outstandingBalance, setOutstandingBalance] = useState('0');
 
-  const loadCustomers = async () => {
-    if (!user) return;
+  const loadCustomers = useCallback(async () => {
+    if (!user?.id) return;
     try {
       const db = await getDB();
       const rawCustomers = await dbService.getCustomers(user.id);
@@ -50,7 +50,7 @@ export default function CustomerScreen() {
     } catch (err) {
       console.error('Error loading customers ledger:', err);
     }
-  };
+  }, [user?.id]);
 
   useEffect(() => {
     if (isFocused && user) {
@@ -59,7 +59,17 @@ export default function CustomerScreen() {
         .then(() => loadCustomers())
         .catch(err => console.log('Auto background sync failed:', err));
     }
-  }, [isFocused, user]);
+  }, [isFocused, user, loadCustomers]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const unsubscribe = dbService.subscribe((entity) => {
+      if (entity === 'customers' || entity === 'invoices' || entity === 'sync') {
+        loadCustomers();
+      }
+    });
+    return unsubscribe;
+  }, [user?.id, loadCustomers]);
 
   const openAddDialog = () => {
     setEditingCustomer(null);

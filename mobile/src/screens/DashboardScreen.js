@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { Text, Card, List, Divider, Button } from 'react-native-paper';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -24,8 +24,8 @@ export default function DashboardScreen() {
   const [recentInvoices, setRecentInvoices] = useState([]);
   const [lowStockProducts, setLowStockProducts] = useState([]);
 
-  const loadData = async () => {
-    if (!user) return;
+  const loadData = useCallback(async () => {
+    if (!user?.id) return;
     try {
       const products = await dbService.getProducts(user.id);
       const invoices = await dbService.getInvoices(user.id);
@@ -62,7 +62,7 @@ export default function DashboardScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [user?.id]);
 
   useEffect(() => {
     if (isFocused && user) {
@@ -71,7 +71,15 @@ export default function DashboardScreen() {
         .then(() => loadData())
         .catch(err => console.log('Auto background sync failed:', err));
     }
-  }, [isFocused, user]);
+  }, [isFocused, user, loadData]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const unsubscribe = dbService.subscribe(() => {
+      loadData();
+    });
+    return unsubscribe;
+  }, [user?.id, loadData]);
 
   const onRefresh = () => {
     setRefreshing(true);

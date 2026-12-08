@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useContext, useRef } from 'react';
-import { View, StyleSheet, ScrollView, Modal, FlatList, Alert, Image, Linking, Platform, useWindowDimensions } from 'react-native';
+import React, { useState, useEffect, useContext, useRef, useCallback } from 'react';
+import { View, StyleSheet, ScrollView, Modal, FlatList, Alert, Image, Linking, Platform, useWindowDimensions, RefreshControl } from 'react-native';
 import { Text, TextInput, Button, Card, IconButton, Divider, Portal, Dialog, List, Chip } from 'react-native-paper';
 import { useIsFocused } from '@react-navigation/native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -71,6 +71,8 @@ export default function POSScreen() {
   const [scanned, setScanned] = useState(false);
 
   const [searchProductQuery, setSearchProductQuery] = useState('');
+  const [searchCustomerQuery, setSearchCustomerQuery] = useState('');
+  const [refreshingList, setRefreshingList] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const receiptRef = useRef(null);
@@ -137,17 +139,19 @@ export default function POSScreen() {
     return `${hoursStr}:${minutes}:${seconds}${ampm}`;
   };
 
-  const loadData = async () => {
-    if (!user) return;
+  const loadData = useCallback(async () => {
+    if (!user?.id) return;
     try {
-      const p = await dbService.getProducts(user.id);
-      const c = await dbService.getCustomers(user.id);
+      const [p, c] = await Promise.all([
+        dbService.getProducts(user.id),
+        dbService.getCustomers(user.id),
+      ]);
       setProducts(p);
       setCustomers(c);
     } catch (err) {
       console.error(err);
     }
-  };
+  }, [user?.id]);
 
   useEffect(() => {
     if (isFocused && user) {
@@ -157,7 +161,35 @@ export default function POSScreen() {
         .then(() => loadData())
         .catch(err => console.log('Auto background sync failed:', err));
     }
-  }, [isFocused, user]);
+  }, [isFocused, user, loadData]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const unsubscribe = dbService.subscribe((entity) => {
+      if (entity === 'products' || entity === 'customers' || entity === 'invoices' || entity === 'sync') {
+        loadData();
+      }
+    });
+    return unsubscribe;
+  }, [user?.id, loadData]);
+
+  useEffect(() => {
+    if ((productModalVisible || customerModalVisible) && user?.id) {
+      loadData();
+    }
+  }, [productModalVisible, customerModalVisible, user?.id, loadData]);
+
+  const handleRefreshModalList = async () => {
+    if (!user?.id) return;
+    setRefreshingList(true);
+    try {
+      await loadData();
+      await syncService.syncIfEnabled(user.id).catch(() => null);
+      await loadData();
+    } finally {
+      setRefreshingList(false);
+    }
+  };
 
   useEffect(() => {
     notificationService.requestPermissions().catch((err) => console.log('Notification permission request error:', err));
@@ -590,6 +622,16 @@ Thank you for your business!`;
     (p.sku && p.sku.toLowerCase().includes(searchProductQuery.toLowerCase()))
   );
 
+  const filteredCustomers = customers.filter(c => {
+    const query = searchCustomerQuery.trim().toLowerCase();
+    if (!query) return true;
+    return (
+      (c.name && c.name.toLowerCase().includes(query)) ||
+      (c.phone && c.phone.toLowerCase().includes(query)) ||
+      (c.email && c.email.toLowerCase().includes(query))
+    );
+  });
+
   const cardSurfaceStyle = {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -970,12 +1012,22 @@ Thank you for your business!`;
         <Modal
           visible={customerModalVisible}
           animationType="slide"
-          onRequestClose={() => setCustomerModalVisible(false)}
+          onRequestClose={() => {
+            setCustomerModalVisible(false);
+            setSearchCustomerQuery('');
+          }}
         >
           <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
               <Text style={[styles.modalTitle, { color: colors.text, fontSize: fs(20) }]}>Select Customer</Text>
-              <IconButton icon="close" iconColor={colors.text} onPress={() => setCustomerModalVisible(false)} />
+              <IconButton
+                icon="close"
+                iconColor={colors.text}
+                onPress={() => {
+                  setCustomerModalVisible(false);
+                  setSearchCustomerQuery('');
+                }}
+              />
             </View>
 
             <View style={styles.modalActionRow}>
@@ -986,6 +1038,7 @@ Thank you for your business!`;
                 onPress={() => {
                   setSelectedCustomer(null);
                   setCustomerModalVisible(false);
+                  setSearchCustomerQuery('');
                 }}
                 style={{ flex: 1, marginRight: 8 }}
               >
@@ -1001,10 +1054,49 @@ Thank you for your business!`;
               </Button>
             </View>
 
+            <TextInput
+              placeholder="Search by Name or Mobile..."
+              placeholderTextColor={colors.placeholder}
+              textColor={colors.text}
+              value={searchCustomerQuery}
+              onChangeText={setSearchCustomerQuery}
+              mode="outlined"
+              dense
+              style={[styles.searchBar, { backgroundColor: colors.inputBackground }]}
+              activeOutlineColor={colors.primary}
+              outlineColor={colors.border}
+              left={<TextInput.Icon icon="magnify" color={colors.secondaryText} />}
+              right={
+                searchCustomerQuery ? (
+                  <TextInput.Icon
+                    icon="close-circle"
+                    color={colors.secondaryText}
+                    onPress={() => setSearchCustomerQuery('')}
+                  />
+                ) : null
+              }
+            />
+
             <FlatList
-              data={customers}
+              data={filteredCustomers}
               keyExtractor={(item) => item.id}
-              contentContainerStyle={{ paddingBottom: 24, gap: 8 }}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 24, gap: 8, flexGrow: 1 }}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshingList}
+                  onRefresh={handleRefreshModalList}
+                  tintColor={colors.primary}
+                  colors={[colors.primary]}
+                />
+              }
+              ListEmptyComponent={
+                <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                  <Text style={{ color: colors.secondaryText, fontSize: fs(14) }}>
+                    {searchCustomerQuery.trim() ? 'No matching customers found.' : 'No customers found.'}
+                  </Text>
+                </View>
+              }
               renderItem={({ item }) => (
                 <List.Item
                   title={item.name}
@@ -1019,6 +1111,7 @@ Thank you for your business!`;
                   onPress={() => {
                     setSelectedCustomer(item);
                     setCustomerModalVisible(false);
+                    setSearchCustomerQuery('');
                   }}
                   style={[
                     styles.listItem,
@@ -1062,6 +1155,14 @@ Thank you for your business!`;
               data={filteredProducts}
               keyExtractor={(item) => item.id}
               contentContainerStyle={{ paddingBottom: 24, gap: 8 }}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshingList}
+                  onRefresh={handleRefreshModalList}
+                  tintColor={colors.primary}
+                  colors={[colors.primary]}
+                />
+              }
               renderItem={({ item }) => (
                 <List.Item
                   title={item.name}

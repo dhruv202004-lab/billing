@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { View, StyleSheet, FlatList, Alert, ScrollView, Image, TouchableOpacity, Modal, SafeAreaView } from 'react-native';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
+import { View, StyleSheet, FlatList, Alert, ScrollView, Image, TouchableOpacity, Modal, SafeAreaView, RefreshControl } from 'react-native';
 import { Text, TextInput, Button, Divider, FAB, Portal, Dialog, IconButton, List, SegmentedButtons, Card } from 'react-native-paper';
 import { useIsFocused } from '@react-navigation/native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -17,6 +17,7 @@ export default function InventoryScreen() {
 
   const [products, setProducts] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   const [productFormVisible, setProductFormVisible] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -50,15 +51,15 @@ export default function InventoryScreen() {
   const [scannerVisible, setScannerVisible] = useState(false);
   const [scanned, setScanned] = useState(false);
 
-  const loadProducts = async () => {
-    if (!user) return;
+  const loadProducts = useCallback(async () => {
+    if (!user?.id) return;
     try {
       const p = await dbService.getProducts(user.id);
       setProducts(p);
     } catch (err) {
       console.error('Error loading products:', err);
     }
-  };
+  }, [user?.id]);
 
   useEffect(() => {
     if (isFocused && user) {
@@ -67,7 +68,29 @@ export default function InventoryScreen() {
         .then(() => loadProducts())
         .catch(err => console.log('Auto background sync failed:', err));
     }
-  }, [isFocused, user]);
+  }, [isFocused, user, loadProducts]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    const unsubscribe = dbService.subscribe((entity) => {
+      if (entity === 'products' || entity === 'invoices' || entity === 'sync') {
+        loadProducts();
+      }
+    });
+    return unsubscribe;
+  }, [user?.id, loadProducts]);
+
+  const onRefresh = async () => {
+    if (!user?.id) return;
+    setRefreshing(true);
+    try {
+      await loadProducts();
+      await syncService.syncIfEnabled(user.id).catch(() => null);
+      await loadProducts();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const pickImage = async () => {
     try {
@@ -303,15 +326,24 @@ export default function InventoryScreen() {
           left={<TextInput.Icon icon="magnify" color={colors.secondaryText} />}
         />
 
-        {filteredProducts.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={[styles.emptyText, { color: colors.placeholder, fontSize: fs(15) }]}>No inventory products found.</Text>
-          </View>
-        ) : (
           <FlatList
             data={filteredProducts}
             keyExtractor={(item) => item.id}
-            contentContainerStyle={{ paddingBottom: 88, gap: 8 }}
+            contentContainerStyle={{ paddingBottom: 88, gap: 8, flexGrow: 1 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.primary}
+                colors={[colors.primary]}
+                progressBackgroundColor={colors.surface}
+              />
+            }
+            ListEmptyComponent={
+              <View style={styles.emptyContainer}>
+                <Text style={[styles.emptyText, { color: colors.placeholder, fontSize: fs(15) }]}>No inventory products found.</Text>
+              </View>
+            }
             renderItem={({ item }) => (
               <List.Item
                 title={item.name}
@@ -342,7 +374,6 @@ export default function InventoryScreen() {
               />
             )}
           />
-        )}
 
         <FAB
           icon="plus"

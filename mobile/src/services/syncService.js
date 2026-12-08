@@ -284,6 +284,7 @@ export const syncService = {
 
       const pushResult = await syncService.pushLocalChanges();
       await syncService.pullRemoteChanges(userId);
+      dbService.notifyChange('sync');
 
       const success = pushResult.failed === 0;
       return {

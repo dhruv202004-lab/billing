@@ -2,6 +2,18 @@ import { getDB } from '../database/sqlite';
 
 const generateId = () => Math.random().toString(36).substring(2, 11) + '-' + Math.random().toString(36).substring(2, 11);
 
+const changeListeners = new Set();
+
+const notifyChange = (entity) => {
+  changeListeners.forEach((listener) => {
+    try {
+      listener(entity);
+    } catch (err) {
+      console.error('dbService listener error:', err);
+    }
+  });
+};
+
 // Utility to push to sync queue
 const pushToSyncQueue = async (db, action, tableName, localId, data) => {
   const createdAt = new Date().toISOString();
@@ -13,6 +25,13 @@ const pushToSyncQueue = async (db, action, tableName, localId, data) => {
 };
 
 export const dbService = {
+  subscribe: (listener) => {
+    changeListeners.add(listener);
+    return () => changeListeners.delete(listener);
+  },
+
+  notifyChange,
+
   // PRODUCTS
   getProducts: async (userId) => {
     const db = await getDB();
@@ -66,6 +85,8 @@ export const dbService = {
       minimumStock: Number(minimumStock), description, status, otherDetails
     });
 
+    notifyChange('products');
+
     return {
       id, name, price: Number(price), stock: Number(stock), sku, category,
       image, barcode, business_category: businessCategory, brand, supplier,
@@ -117,6 +138,8 @@ export const dbService = {
       minimumStock: Number(minimumStock), description, status, otherDetails
     });
 
+    notifyChange('products');
+
     return {
       id: productId, remote_id: existing.remote_id, name, price: Number(price),
       stock: Number(stock), sku, category, image, barcode,
@@ -140,6 +163,7 @@ export const dbService = {
       await db.runAsync('UPDATE products SET sync_status = "pending_delete", updated_at = ? WHERE id = ?;', [new Date().toISOString(), productId]);
       await pushToSyncQueue(db, 'DELETE', 'products', productId, { remoteId: existing.remote_id });
     }
+    notifyChange('products');
   },
 
   // CUSTOMERS
@@ -170,6 +194,8 @@ export const dbService = {
 
     await pushToSyncQueue(db, 'CREATE', 'customers', id, { name, phone, email, outstandingBalance: Number(outstandingBalance) });
 
+    notifyChange('customers');
+
     return { id, name, phone, email, outstanding_balance: Number(outstandingBalance), user_id: userId, updated_at: updatedAt, sync_status: syncStatus };
   },
 
@@ -195,6 +221,8 @@ export const dbService = {
       outstandingBalance: Number(outstandingBalance),
     });
 
+    notifyChange('customers');
+
     return { id: customerId, remote_id: existing.remote_id, name, phone, email, outstanding_balance: Number(outstandingBalance), user_id: userId, updated_at: updatedAt, sync_status: syncStatus };
   },
 
@@ -210,6 +238,7 @@ export const dbService = {
       await db.runAsync('UPDATE customers SET sync_status = "pending_delete", updated_at = ? WHERE id = ?;', [new Date().toISOString(), customerId]);
       await pushToSyncQueue(db, 'DELETE', 'customers', customerId, { remoteId: existing.remote_id });
     }
+    notifyChange('customers');
   },
 
   // INVOICES (POS Sales)
@@ -288,6 +317,9 @@ export const dbService = {
       paymentMethod,
       createdAt,
     });
+
+    notifyChange('invoices');
+    notifyChange('products');
 
     return { id, invoice_number: invoiceNumber, customer_id: customerId, customer_name: customerName, customer_phone: customerPhone, items, subtotal, discount, discount_percentage: discountPercentage, tax, tax_type: taxType, cgst, sgst, igst, total, payment_method: paymentMethod, user_id: userId, created_at: createdAt, sync_status: syncStatus };
   },
