@@ -1365,8 +1365,8 @@ Thank you for your business!`;
                   <View style={{ borderStyle: 'dashed', borderTopWidth: 1.5, borderColor: '#7a431d', marginVertical: 20 }} />
 
                   {/* Footer / Summary Section */}
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <View style={{ flex: 1.1, paddingRight: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                    <View style={{ flex: 0.9, minWidth: 0, paddingRight: 10 }}>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
                         {printLayout.contactNumber || user?.phone ? (
                           <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 15, marginBottom: 5 }}>
@@ -1394,28 +1394,28 @@ Thank you for your business!`;
                       ) : null}
                     </View>
 
-                    <View style={{ flex: 0.9, alignItems: 'flex-end' }}>
-                      <View style={{ width: '100%', maxWidth: 260 }}>
+                    <View style={{ flex: 1.1, minWidth: 0, paddingLeft: 8, alignItems: 'flex-end' }}>
+                      <View style={{ width: '100%', maxWidth: 220, alignSelf: 'flex-end' }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-                          <Text style={{ fontSize: 13, color: '#475569' }}>Subtotal</Text>
-                          <Text style={{ fontSize: 13, color: '#0f172a', fontWeight: '500' }}>₹{Number(newInvoice?.subtotal || 0).toFixed(2)}</Text>
+                          <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, marginRight: 8, fontSize: 13, color: '#475569' }}>Subtotal</Text>
+                          <Text numberOfLines={1} style={{ width: 90, flexShrink: 0, textAlign: 'right', fontSize: 13, color: '#0f172a', fontWeight: '500' }}>₹{Number(newInvoice?.subtotal || 0).toFixed(2)}</Text>
                         </View>
                         {newInvoice?.discount !== undefined ? (
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-                            <Text style={{ fontSize: 13, color: '#475569' }}>Discount ({getInvoiceDiscountPercent(newInvoice).toFixed(2)}%)</Text>
-                            <Text style={{ fontSize: 13, color: '#dc2626', fontWeight: '500' }}>-₹{Number(newInvoice?.discount || 0).toFixed(2)}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}>
+                            <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, marginRight: 8, fontSize: 13, color: '#475569' }}>Discount</Text>
+                            <Text numberOfLines={1} style={{ width: 90, flexShrink: 0, textAlign: 'right', fontSize: 13, color: '#dc2626', fontWeight: '500' }}>-₹{Number(newInvoice?.discount || 0).toFixed(2)}</Text>
                           </View>
                         ) : null}
                         {newInvoice?.tax > 0 ? (
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-                            <Text style={{ fontSize: 13, color: '#475569' }}>Tax ({newInvoice?.tax_type})</Text>
-                            <Text style={{ fontSize: 13, color: '#0f172a', fontWeight: '500' }}>+₹{Number(newInvoice?.tax || 0).toFixed(2)}</Text>
+                            <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, marginRight: 8, fontSize: 13, color: '#475569' }}>Tax ({newInvoice?.tax_type})</Text>
+                            <Text numberOfLines={1} style={{ width: 90, flexShrink: 0, textAlign: 'right', fontSize: 13, color: '#0f172a', fontWeight: '500' }}>+₹{Number(newInvoice?.tax || 0).toFixed(2)}</Text>
                           </View>
                         ) : null}
 
-                        <View style={{ borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#7a431d', paddingVertical: 6, marginVertical: 6, flexDirection: 'row', justifyContent: 'space-between' }}>
-                          <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#7a431d' }}>TOTAL</Text>
-                          <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#7a431d' }}>₹{Number(newInvoice?.total || 0).toFixed(2)}</Text>
+                        <View style={{ borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#7a431d', paddingVertical: 6, marginVertical: 6, flexDirection: 'row', alignItems: 'center' }}>
+                          <Text style={{ flex: 1, minWidth: 0, marginRight: 8, fontSize: 15, fontWeight: 'bold', color: '#7a431d' }}>TOTAL</Text>
+                          <Text numberOfLines={1} style={{ width: 90, flexShrink: 0, textAlign: 'right', fontSize: 15, fontWeight: 'bold', color: '#7a431d' }}>₹{Number(newInvoice?.total || 0).toFixed(2)}</Text>
                         </View>
                       </View>
 
