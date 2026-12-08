@@ -57,13 +57,11 @@ export default function SyncScreen() {
   const [autoPrint, setAutoPrint] = useState(false);
   const [qrCodeOnBill, setQrCodeOnBill] = useState(true);
 
-  // 4. Security Toggles
+  // Removed settings sections retain their local handlers for compatibility.
   const [twoFactorAuth, setTwoFactorAuth] = useState(false);
-
-  // 5. Data Management Toggles
   const [autoSync, setAutoSync] = useState(true);
 
-  // 6. Appearance States managed by ThemeContext
+  // 5. Appearance States managed by ThemeContext
 
   // 7. General Interactive Dialogs
   const [activeDialog, setActiveDialog] = useState(null);
@@ -633,6 +631,7 @@ export default function SyncScreen() {
 
             <Divider style={{ backgroundColor: colors.border }} />
 
+            {false && <>
             {/* SECTION 5: SECURITY */}
             <List.Accordion
               title="5. Security Settings"
@@ -751,11 +750,13 @@ export default function SyncScreen() {
               </View>
             </List.Accordion>
 
+            </>}
+
             <Divider style={{ backgroundColor: colors.border }} />
 
-            {/* SECTION 7: APPEARANCE */}
+            {/* SECTION 5: APPEARANCE */}
             <List.Accordion
-              title="7. Interface Appearance"
+              title="5. Interface Appearance"
               left={props => <List.Icon {...props} icon="palette" color={colors.primary} />}
               titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
               style={{ backgroundColor: colors.surface }}
