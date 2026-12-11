@@ -10,6 +10,7 @@ import InvoiceDetailsScreen from '../screens/InvoiceDetailsScreen';
 import InvoiceHistoryScreen from '../screens/InvoiceHistoryScreen';
 import AnalyticsScreen from '../screens/AnalyticsScreen';
 import InventoryScreen from '../screens/InventoryScreen';
+import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -72,6 +73,14 @@ export default function AppNavigator() {
             options={{
               ...themedHeaderOptions,
               title: 'Invoice History',
+            }}
+          />
+          <Stack.Screen
+            name="PrivacyPolicy"
+            component={PrivacyPolicyScreen}
+            options={{
+              ...themedHeaderOptions,
+              title: 'Privacy Policy',
             }}
           />
         </>

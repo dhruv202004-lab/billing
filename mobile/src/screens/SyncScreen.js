@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { View, StyleSheet, ScrollView, Alert, Switch, Image } from 'react-native';
+import { View, StyleSheet, ScrollView, Alert, Switch, Image, Linking } from 'react-native';
 import { Text, Button, Card, Divider, Portal, Dialog, TextInput, List, SegmentedButtons, Checkbox } from 'react-native-paper';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -796,6 +796,40 @@ export default function SyncScreen() {
                     { value: 'Large', label: 'Large' },
                   ]}
                   theme={segmentedTheme}
+                />
+              </View>
+            </List.Accordion>
+
+            <Divider style={{ backgroundColor: colors.border }} />
+
+            {/* SECTION 6: ABOUT & LEGAL */}
+            <List.Accordion
+              title="6. About & Legal"
+              left={props => <List.Icon {...props} icon="information-outline" color={colors.primary} />}
+              titleStyle={[styles.accordionTitle, { color: colors.text, fontSize: fs(15) }]}
+              style={{ backgroundColor: colors.surface }}
+              theme={accordionTheme}
+            >
+              <View style={accordionChildStyle}>
+                <List.Item
+                  title="Privacy Policy"
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
+                  description="Learn how your account and billing data is handled"
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+                  left={props => <List.Icon {...props} icon="shield-lock-outline" color={colors.primary} />}
+                  right={props => <List.Icon {...props} icon="chevron-right" color={colors.secondaryText} />}
+                  onPress={() => navigation.navigate('PrivacyPolicy')}
+                />
+                <List.Item
+                  title="Contact Us"
+                  titleStyle={{ color: colors.text, fontWeight: 'bold', fontSize: fs(15) }}
+                  description="Get help or send us your feedback"
+                  descriptionStyle={{ color: colors.secondaryText, fontSize: fs(13) }}
+                  left={props => <List.Icon {...props} icon="email-outline" color={colors.primary} />}
+                  right={props => <List.Icon {...props} icon="chevron-right" color={colors.secondaryText} />}
+                  onPress={() => Linking.openURL('mailto:getsmartbill@gmail.com?subject=SmartBill%20Support').catch(() => {
+                    Alert.alert('Unable to open email', 'Please email getsmartbill@gmail.com directly.');
+                  })}
                 />
               </View>
             </List.Accordion>
