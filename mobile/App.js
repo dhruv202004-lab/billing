@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Image, StyleSheet, View } from 'react-native';
+import { Animated, AppState, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -8,11 +8,11 @@ import { NavigationContainer } from '@react-navigation/native';
 import { AuthProvider, AuthContext } from './src/context/AuthContext';
 import { ThemeProvider, ThemeContext } from './src/context/ThemeContext';
 import AppNavigator from './src/navigation/AppNavigator';
+import SmartBillSplash from './src/components/SmartBillSplash';
 import { syncService } from './src/services/syncService';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const SPLASH_IMAGE = require('./assets/splash-screen.png');
 const MIN_SPLASH_MS = 1400;
 
 function MainApp() {
@@ -26,7 +26,7 @@ function MainApp() {
 
   useEffect(() => {
     const timer = setTimeout(() => setMinDelayDone(true), MIN_SPLASH_MS);
-    // Fallback in case Image onLoad fires late or fails
+    // Fallback in case onReadyToDisplay fires late
     hideTimeoutRef.current = setTimeout(() => {
       SplashScreen.hideAsync().catch(() => {});
     }, 250);
@@ -47,9 +47,10 @@ function MainApp() {
   }, [user]);
 
   const appReady = isThemeLoaded && !authLoading;
+  const isSplashLoading = !(appReady && minDelayDone);
 
   useEffect(() => {
-    if (appReady && minDelayDone && !splashHidden) {
+    if (!isSplashLoading && !splashHidden) {
       Animated.timing(fadeAnim, {
         toValue: 0,
         duration: 280,
@@ -60,7 +61,7 @@ function MainApp() {
         }
       });
     }
-  }, [appReady, minDelayDone, splashHidden, fadeAnim]);
+  }, [isSplashLoading, splashHidden, fadeAnim]);
 
   const hideNativeSplash = useCallback(() => {
     if (hideTimeoutRef.current) {
@@ -77,7 +78,9 @@ function MainApp() {
           <View style={[styles.appContainer, { backgroundColor: colors.background }]}>
             <NavigationContainer theme={navigationTheme}>
               <AppNavigator />
-              <StatusBar style={isDarkMode ? 'light' : 'dark'} backgroundColor={colors.header} />
+              {splashHidden ? (
+                <StatusBar style={isDarkMode ? 'light' : 'dark'} backgroundColor={colors.header} />
+              ) : null}
             </NavigationContainer>
           </View>
         </PaperProvider>
@@ -88,11 +91,9 @@ function MainApp() {
           pointerEvents="auto"
           style={[styles.splashOverlay, { opacity: fadeAnim }]}
         >
-          <Image
-            source={SPLASH_IMAGE}
-            style={styles.splashImage}
-            resizeMode="contain"
-            onLoad={hideNativeSplash}
+          <SmartBillSplash
+            isLoading={isSplashLoading}
+            onReadyToDisplay={hideNativeSplash}
           />
           <StatusBar style="dark" backgroundColor="#FFFFFF" />
         </Animated.View>
@@ -112,12 +113,6 @@ const styles = StyleSheet.create({
   splashOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  splashImage: {
-    width: '100%',
-    height: '100%',
   },
 });
 
