@@ -1,6 +1,7 @@
-import React, { useContext, useEffect } from 'react';
-import { AppState, View } from 'react-native';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Animated, AppState, Image, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider as PaperProvider } from 'react-native-paper';
 import { NavigationContainer } from '@react-navigation/native';
@@ -9,9 +10,22 @@ import { ThemeProvider, ThemeContext } from './src/context/ThemeContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { syncService } from './src/services/syncService';
 
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+const SPLASH_IMAGE = require('./assets/splash-screen.png');
+const MIN_SPLASH_MS = 1400;
+
 function MainApp() {
   const { paperTheme, navigationTheme, isDarkMode, isThemeLoaded, colors } = useContext(ThemeContext);
-  const { user } = useContext(AuthContext);
+  const { user, loading: authLoading } = useContext(AuthContext);
+  const [minDelayDone, setMinDelayDone] = useState(false);
+  const [splashHidden, setSplashHidden] = useState(false);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setMinDelayDone(true), MIN_SPLASH_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -23,22 +37,71 @@ function MainApp() {
     return () => subscription.remove();
   }, [user]);
 
-  // Wait until saved theme preference is loaded to avoid flashing the wrong theme
-  if (!isThemeLoaded) {
-    return null;
-  }
+  const appReady = isThemeLoaded && !authLoading;
+
+  useEffect(() => {
+    if (appReady && minDelayDone && !splashHidden) {
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 280,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) {
+          setSplashHidden(true);
+        }
+      });
+    }
+  }, [appReady, minDelayDone, splashHidden, fadeAnim]);
+
+  const handleRootLayout = useCallback(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   return (
-    <PaperProvider theme={paperTheme}>
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <NavigationContainer theme={navigationTheme}>
-          <AppNavigator />
-          <StatusBar style={isDarkMode ? 'light' : 'dark'} backgroundColor={colors.header} />
-        </NavigationContainer>
-      </View>
-    </PaperProvider>
+    <View style={styles.root} onLayout={handleRootLayout}>
+      {appReady ? (
+        <PaperProvider theme={paperTheme}>
+          <View style={[styles.appContainer, { backgroundColor: colors.background }]}>
+            <NavigationContainer theme={navigationTheme}>
+              <AppNavigator />
+              <StatusBar style={isDarkMode ? 'light' : 'dark'} backgroundColor={colors.header} />
+            </NavigationContainer>
+          </View>
+        </PaperProvider>
+      ) : null}
+
+      {!splashHidden ? (
+        <Animated.View
+          pointerEvents="auto"
+          style={[styles.splashOverlay, { opacity: fadeAnim }]}
+        >
+          <Image source={SPLASH_IMAGE} style={styles.splashImage} resizeMode="contain" />
+          <StatusBar style="dark" backgroundColor="#FFFFFF" />
+        </Animated.View>
+      ) : null}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  appContainer: {
+    flex: 1,
+  },
+  splashOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splashImage: {
+    width: '100%',
+    height: '100%',
+  },
+});
 
 export default function App() {
   return (
