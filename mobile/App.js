@@ -22,9 +22,18 @@ function MainApp() {
   const [splashHidden, setSplashHidden] = useState(false);
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
+  const hideTimeoutRef = useRef(null);
+
   useEffect(() => {
     const timer = setTimeout(() => setMinDelayDone(true), MIN_SPLASH_MS);
-    return () => clearTimeout(timer);
+    // Fallback in case Image onLoad fires late or fails
+    hideTimeoutRef.current = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -53,12 +62,16 @@ function MainApp() {
     }
   }, [appReady, minDelayDone, splashHidden, fadeAnim]);
 
-  const handleRootLayout = useCallback(() => {
+  const hideNativeSplash = useCallback(() => {
+    if (hideTimeoutRef.current) {
+      clearTimeout(hideTimeoutRef.current);
+      hideTimeoutRef.current = null;
+    }
     SplashScreen.hideAsync().catch(() => {});
   }, []);
 
   return (
-    <View style={styles.root} onLayout={handleRootLayout}>
+    <View style={styles.root}>
       {appReady ? (
         <PaperProvider theme={paperTheme}>
           <View style={[styles.appContainer, { backgroundColor: colors.background }]}>
@@ -75,7 +88,12 @@ function MainApp() {
           pointerEvents="auto"
           style={[styles.splashOverlay, { opacity: fadeAnim }]}
         >
-          <Image source={SPLASH_IMAGE} style={styles.splashImage} resizeMode="contain" />
+          <Image
+            source={SPLASH_IMAGE}
+            style={styles.splashImage}
+            resizeMode="contain"
+            onLoad={hideNativeSplash}
+          />
           <StatusBar style="dark" backgroundColor="#FFFFFF" />
         </Animated.View>
       ) : null}
