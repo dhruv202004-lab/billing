@@ -181,7 +181,7 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
     const contentMaxWidth = Math.min(safeW, 480);
     const horizontalPadding = clamp(Math.round(safeW * 0.05), 14, 28);
 
-    const topWaveWidth = clamp(Math.round(width * (isLandscape ? 0.24 : 0.48)), 110, 300);
+    const topWaveWidth = clamp(Math.round(width * (isLandscape ? 0.28 : 0.64)), 110, 340);
     const topWaveHeight = Math.round(topWaveWidth / TOP_WAVE_ASPECT);
 
     const bottomWaveWidth = width;
@@ -191,7 +191,7 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
       isLandscape ? 78 : Math.round(height * 0.16)
     );
 
-    const logoBoxSize = clamp(Math.round(168 * scale), 96, 210);
+    const logoBoxSize = clamp(Math.round(180 * scale), 96, 220);
     const titleSize = clamp(Math.round(40 * scale), 26, 48);
     const taglineSize = clamp(Math.round(16 * scale), 12, 19);
     const subtitleSize = clamp(Math.round(13.5 * scale), 10.5, 16);
