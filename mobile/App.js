@@ -39,18 +39,19 @@ function MainApp() {
   const { user, loading: authLoading } = useContext(AuthContext);
   const [minDelayDone, setMinDelayDone] = useState(false);
   const [splashHidden, setSplashHidden] = useState(false);
+  const [splashViewReady, setSplashViewReady] = useState(false);
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      SplashScreen.hideAsync().catch(() => {});
-    });
     const timer = setTimeout(() => setMinDelayDone(true), MIN_SPLASH_MS);
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (splashViewReady) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [splashViewReady]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -99,7 +100,10 @@ function MainApp() {
           pointerEvents="auto"
           style={[styles.splashOverlay, { opacity: fadeAnim }]}
         >
-          <SmartBillSplash isLoading={isSplashLoading} />
+          <SmartBillSplash
+            isLoading={isSplashLoading}
+            onReadyToDisplay={() => setSplashViewReady(true)}
+          />
           <StatusBar style="dark" backgroundColor="#FFFFFF" />
         </Animated.View>
       ) : null}
