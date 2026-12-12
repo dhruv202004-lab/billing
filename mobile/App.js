@@ -11,6 +11,8 @@ import AppNavigator from './src/navigation/AppNavigator';
 import SmartBillSplash from './src/components/SmartBillSplash';
 import { syncService } from './src/services/syncService';
 
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 try {
   SplashScreen.setOptions({ duration: 150, fade: true });
 } catch {
@@ -40,7 +42,6 @@ function MainApp() {
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
     const timer = setTimeout(() => setMinDelayDone(true), MIN_SPLASH_MS);
     return () => clearTimeout(timer);
   }, []);
@@ -73,7 +74,7 @@ function MainApp() {
   }, [isSplashLoading, splashHidden, fadeAnim]);
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={() => SplashScreen.hideAsync().catch(() => {})}>
       {appReady ? (
         <PaperProvider theme={paperTheme}>
           <View style={[styles.appContainer, { backgroundColor: colors.background }]}>
@@ -115,10 +116,6 @@ const styles = StyleSheet.create({
 });
 
 export default function App() {
-  useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
-
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics ?? getFallbackMetrics()}>
       <ThemeProvider>
