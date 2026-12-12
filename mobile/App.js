@@ -39,19 +39,12 @@ function MainApp() {
   const { user, loading: authLoading } = useContext(AuthContext);
   const [minDelayDone, setMinDelayDone] = useState(false);
   const [splashHidden, setSplashHidden] = useState(false);
-  const [splashViewReady, setSplashViewReady] = useState(false);
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     const timer = setTimeout(() => setMinDelayDone(true), MIN_SPLASH_MS);
     return () => clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    if (splashViewReady) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [splashViewReady]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -100,10 +93,7 @@ function MainApp() {
           pointerEvents="auto"
           style={[styles.splashOverlay, { opacity: fadeAnim }]}
         >
-          <SmartBillSplash
-            isLoading={isSplashLoading}
-            onReadyToDisplay={() => setSplashViewReady(true)}
-          />
+          <SmartBillSplash isLoading={isSplashLoading} />
           <StatusBar style="dark" backgroundColor="#FFFFFF" />
         </Animated.View>
       ) : null}
@@ -126,6 +116,10 @@ const styles = StyleSheet.create({
 });
 
 export default function App() {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics ?? getFallbackMetrics()}>
       <ThemeProvider>
