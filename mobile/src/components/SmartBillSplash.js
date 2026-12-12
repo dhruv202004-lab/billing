@@ -174,13 +174,14 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
     const safeH = Math.max(320, height - insets.top - insets.bottom);
     const isLandscape = width > height;
     const isNarrow = safeW < 330;
+    const isVeryShort = safeH < 620;
 
     // Proportional scale tuned for small (360x640), medium (390x844), and large phones/tablets
     const scale = clamp(Math.min(safeW / 390, safeH / 760), 0.68, 1.25);
     const contentMaxWidth = Math.min(safeW, 480);
     const horizontalPadding = clamp(Math.round(safeW * 0.05), 14, 28);
 
-    const topWaveWidth = clamp(Math.round(width * (isLandscape ? 0.24 : 0.42)), 110, 260);
+    const topWaveWidth = clamp(Math.round(width * (isLandscape ? 0.24 : 0.48)), 110, 300);
     const topWaveHeight = Math.round(topWaveWidth / TOP_WAVE_ASPECT);
 
     const bottomWaveWidth = width;
@@ -204,15 +205,16 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
 
     const loaderSize = clamp(Math.round(48 * scale), 34, 58);
 
-    const verticalGapSm = clamp(Math.round(8 * scale), 4, 12);
-    const verticalGapMd = clamp(Math.round(16 * scale), 10, 24);
-    const verticalGapLg = clamp(Math.round(26 * scale), 14, 36);
+    const verticalGapSm = clamp(Math.round(8 * scale), 3, 12);
+    const verticalGapMd = clamp(Math.round((isVeryShort ? 12 : 16) * scale), 7, 24);
+    const verticalGapLg = clamp(Math.round((isVeryShort ? 16 : 26) * scale), 10, 36);
 
     const safeTopPad = Math.max(insets.top, 12) + Math.round(topWaveHeight * 0.18);
     const safeBottomPad = Math.max(insets.bottom, 12) + Math.round(bottomWaveHeight * 0.72);
 
     return {
       isNarrow,
+      isVeryShort,
       isLandscape,
       contentMaxWidth,
       horizontalPadding,
@@ -255,7 +257,7 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
         <Image
           source={WAVE_TOP_IMAGE}
           style={styles.waveImage}
-          resizeMode="stretch"
+          resizeMode="contain"
         />
       </View>
 
@@ -273,7 +275,7 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
         <Image
           source={WAVE_BOTTOM_IMAGE}
           style={styles.waveImage}
-          resizeMode="stretch"
+          resizeMode="contain"
         />
       </View>
 
