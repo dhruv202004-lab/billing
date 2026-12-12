@@ -42,8 +42,14 @@ function MainApp() {
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    });
     const timer = setTimeout(() => setMinDelayDone(true), MIN_SPLASH_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -74,7 +80,7 @@ function MainApp() {
   }, [isSplashLoading, splashHidden, fadeAnim]);
 
   return (
-    <View style={styles.root} onLayout={() => SplashScreen.hideAsync().catch(() => {})}>
+    <View style={styles.root}>
       {appReady ? (
         <PaperProvider theme={paperTheme}>
           <View style={[styles.appContainer, { backgroundColor: colors.background }]}>
