@@ -1,8 +1,8 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, StyleSheet, View } from 'react-native';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { Animated, AppState, Dimensions, Platform, StatusBar as RNStatusBar, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { Provider as PaperProvider } from 'react-native-paper';
 import { NavigationContainer } from '@react-navigation/native';
 import { AuthProvider, AuthContext } from './src/context/AuthContext';
@@ -11,9 +11,26 @@ import AppNavigator from './src/navigation/AppNavigator';
 import SmartBillSplash from './src/components/SmartBillSplash';
 import { syncService } from './src/services/syncService';
 
-SplashScreen.preventAutoHideAsync().catch(() => {});
+try {
+  SplashScreen.setOptions({ duration: 150, fade: true });
+} catch {
+  // Ignore in environments without native splash module (e.g., Expo Go / web)
+}
 
 const MIN_SPLASH_MS = 1400;
+
+const getFallbackMetrics = () => {
+  const { width, height } = Dimensions.get('window');
+  return {
+    frame: { x: 0, y: 0, width, height },
+    insets: {
+      top: Platform.OS === 'android' ? RNStatusBar.currentHeight || 24 : 20,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    },
+  };
+};
 
 function MainApp() {
   const { paperTheme, navigationTheme, isDarkMode, isThemeLoaded, colors } = useContext(ThemeContext);
@@ -22,18 +39,10 @@ function MainApp() {
   const [splashHidden, setSplashHidden] = useState(false);
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
-  const hideTimeoutRef = useRef(null);
-
   useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
     const timer = setTimeout(() => setMinDelayDone(true), MIN_SPLASH_MS);
-    // Fallback in case onReadyToDisplay fires late
-    hideTimeoutRef.current = setTimeout(() => {
-      SplashScreen.hideAsync().catch(() => {});
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-    };
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -63,14 +72,6 @@ function MainApp() {
     }
   }, [isSplashLoading, splashHidden, fadeAnim]);
 
-  const hideNativeSplash = useCallback(() => {
-    if (hideTimeoutRef.current) {
-      clearTimeout(hideTimeoutRef.current);
-      hideTimeoutRef.current = null;
-    }
-    SplashScreen.hideAsync().catch(() => {});
-  }, []);
-
   return (
     <View style={styles.root}>
       {appReady ? (
@@ -91,10 +92,7 @@ function MainApp() {
           pointerEvents="auto"
           style={[styles.splashOverlay, { opacity: fadeAnim }]}
         >
-          <SmartBillSplash
-            isLoading={isSplashLoading}
-            onReadyToDisplay={hideNativeSplash}
-          />
+          <SmartBillSplash isLoading={isSplashLoading} />
           <StatusBar style="dark" backgroundColor="#FFFFFF" />
         </Animated.View>
       ) : null}
@@ -117,8 +115,12 @@ const styles = StyleSheet.create({
 });
 
 export default function App() {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics ?? getFallbackMetrics()}>
       <ThemeProvider>
         <AuthProvider>
           <MainApp />

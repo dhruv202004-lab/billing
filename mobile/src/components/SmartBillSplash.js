@@ -242,8 +242,8 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
   return (
     <View style={styles.container} onLayout={onReadyToDisplay}>
       {/* Top-left decorative gradient wave */}
-      <Image
-        source={WAVE_TOP_IMAGE}
+      <View
+        pointerEvents="none"
         style={[
           styles.topWave,
           {
@@ -251,13 +251,17 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
             height: metrics.topWaveHeight,
           },
         ]}
-        resizeMode="stretch"
-        pointerEvents="none"
-      />
+      >
+        <Image
+          source={WAVE_TOP_IMAGE}
+          style={styles.waveImage}
+          resizeMode="stretch"
+        />
+      </View>
 
       {/* Bottom anchored decorative gradient wave */}
-      <Image
-        source={WAVE_BOTTOM_IMAGE}
+      <View
+        pointerEvents="none"
         style={[
           styles.bottomWave,
           {
@@ -265,9 +269,13 @@ export default function SmartBillSplash({ isLoading = true, onReadyToDisplay }) 
             height: metrics.bottomWaveHeight,
           },
         ]}
-        resizeMode="stretch"
-        pointerEvents="none"
-      />
+      >
+        <Image
+          source={WAVE_BOTTOM_IMAGE}
+          style={styles.waveImage}
+          resizeMode="stretch"
+        />
+      </View>
 
       <ScrollView
         style={styles.scroll}
@@ -449,6 +457,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     right: 0,
+  },
+  waveImage: {
+    width: '100%',
+    height: '100%',
   },
   scroll: {
     flex: 1,
