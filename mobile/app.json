@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "splash": {
-      "image": "./assets/icon.png",
+      "image": "./assets/android-icon-foreground.png",
       "resizeMode": "contain",
       "backgroundColor": "#FFFFFF"
     },
@@ -37,7 +37,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",
-          "image": "./assets/icon.png",
+          "image": "./assets/android-icon-foreground.png",
           "imageWidth": 180,
           "resizeMode": "contain"
         }
